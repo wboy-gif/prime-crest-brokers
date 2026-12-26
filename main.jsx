@@ -9,7 +9,7 @@ function App() {
   const [mode, setMode] = useState('home');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [form, setForm] = useState({name:'', phone:'', email:'', password:''});
+  const [form, setForm] = useState({name:'', phone:'', country:'Nigeria', currency:'NGN', email:'', password:''});
   const [account, setAccount] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [pending, setPending] = useState([]);
@@ -18,7 +18,10 @@ function App() {
   useEffect(() => {
     if (!supabase) return;
     supabase.auth.getSession().then(({data}) => setSession(data.session));
-    const {data:{subscription}} = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    const {data:{subscription}} = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === 'PASSWORD_RECOVERY') { setMessage('Choose a new password for your account.'); setMode('reset-password'); }
+      setSession(next);
+    });
     return () => subscription.unsubscribe();
   }, []);
 
@@ -61,10 +64,17 @@ function App() {
     e.preventDefault(); setBusy(true); setMessage('');
     try {
       if (!supabase) throw new Error('The Supabase connection is not configured.');
-      if (mode === 'register') {
+      if (mode === 'reset-password') {
+        const { error } = await supabase.auth.updateUser({ password: form.password });
+        if (error) throw error;
+        setForm(current => ({...current, password:''}));
+        await supabase.auth.signOut();
+        setMode('login');
+        setMessage('Your password has been changed. You can now log in with your new password.');
+      } else if (mode === 'register') {
         const {data,error} = await supabase.auth.signUp({
           email:form.email, password:form.password,
-          options:{data:{full_name:form.name, phone:form.phone}}
+          options:{data:{full_name:form.name, phone:form.phone, country:form.country, currency:form.currency}}
         });
         if (error) throw error;
         setMessage(data.session ? 'Registration successful. Your application is awaiting review.' : 'Registration received. Check your email to confirm your address, then sign in.');
@@ -77,13 +87,48 @@ function App() {
     finally { setBusy(false); }
   }
 
+  async function sendPasswordReset(e) {
+    e.preventDefault(); setBusy(true); setMessage('');
+    try {
+      if (!supabase) throw new Error('The Supabase connection is not configured.');
+      if (!form.email.trim()) throw new Error('Enter the email address linked to your account.');
+      const { error } = await supabase.auth.resetPasswordForEmail(form.email.trim(), {
+        redirectTo: window.location.origin
+      });
+      if (error) throw error;
+      setMessage('If an account exists for that email, a password-reset link has been sent. Please check your inbox and spam folder.');
+    } catch (err) {
+      setMessage(err.message || 'We could not send the password-reset email. Please try again.');
+    } finally { setBusy(false); }
+  }
+
   async function approve(userId, status) {
-    if (!supabase) return;
+    if (!supabase || !session?.access_token) return;
     setBusy(true); setMessage('');
-    const {error} = await supabase.from('profiles').update({approval_status:status}).eq('user_id',userId);
-    if (error) setMessage(error.message);
-    else { setMessage(`Application ${status}.`); await loadDashboard(); }
-    setBusy(false);
+    try {
+      if (status === 'approved') {
+        const response = await fetch('/api/admin-approve-customer', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session.access_token}`
+          },
+          body: JSON.stringify({ userId })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'The customer could not be approved.');
+        setMessage('Customer email confirmed and application approved.');
+      } else {
+        const {error} = await supabase.from('profiles').update({approval_status:status}).eq('user_id',userId);
+        if (error) throw error;
+        setMessage(`Application ${status}.`);
+      }
+      await loadDashboard();
+    } catch (err) {
+      setMessage(err.message || 'Something went wrong while reviewing this application.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function logout() {
@@ -106,38 +151,58 @@ function App() {
     </header>
 
     {!session && mode === 'home' && <>
-      <section className="hero"><p className="eyebrow">MARKETS · OPPORTUNITY · CLARITY</p>
-        <h1>Trade with clarity.<br/>Move with confidence.</h1>
-        <p>A professional customer platform for account applications, account information and support.</p>
+      <section className="hero hero-showcase"><div className="hero-copy"><p className="eyebrow">MARKETS · OPPORTUNITY · CLARITY</p>
+        <h1>See the markets.<br/>Shape your next move.</h1>
+        <p>A refined international customer experience for account applications, market insights and account support.</p>
         <div className="actions"><button onClick={()=>setMode('register')}>Open an account</button>
           <button className="secondary" onClick={()=>setMode('login')}>Customer login</button>
-          <button className="outline-light" onClick={()=>{setMessage('');setMode('admin-login')}}>Administrator login</button></div>
+          <button className="outline-light" onClick={()=>{setMessage('');setMode('admin-login')}}>Administrator login</button></div></div>
+        <div className="hero-visual"><div className="market-chip">MARKET OVERVIEW <span>ILLUSTRATIVE</span></div><div className="chart-value">Market movement</div><svg viewBox="0 0 520 210" role="img" aria-label="Illustrative rising market line chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#d6b46e" stopOpacity=".34"/><stop offset="1" stopColor="#d6b46e" stopOpacity="0"/></linearGradient></defs><path d="M0 170 L48 150 L92 160 L140 112 L188 126 L235 82 L280 98 L326 55 L370 74 L415 35 L470 48 L520 12 L520 210 L0 210Z" fill="url(#chartFill)"/><polyline points="0,170 48,150 92,160 140,112 188,126 235,82 280,98 326,55 370,74 415,35 470,48 520,12" fill="none" stroke="#e0bd73" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/><g stroke="#ffffff" opacity=".12"><path d="M0 50H520M0 105H520M0 160H520"/></g></svg><div className="chart-foot"><span>Market insight</span><span>Illustrative visual · not live prices</span></div></div>
       </section>
-      <section className="cards"><article><b>Markets</b><p>Foreign exchange, shares, indices and commodities.</p></article>
-        <article><b>How it works</b><p>Apply, await review and access your account after approval.</p></article>
-        <article><b>Account support</b><p>Keep account information and assistance together.</p></article></section>
+      <section className="people-feature"><div className="people-photo" role="img" aria-label="Investment professionals reviewing market information"/><div><p className="eyebrow">A PROFESSIONAL CUSTOMER EXPERIENCE</p><h2>Information, insight and support in one place.</h2><p>Explore market themes and manage your customer account through a clear, considered interface.</p></div></section>
+      <section className="cards"><article><b>Global markets</b><p>Explore foreign exchange, shares, indices and commodities through market information.</p></article>
+        <article><b>Your account journey</b><p>Apply, complete review and access your account after approval.</p></article>
+        <article><b>Account support</b><p>Keep account information and assistance together in your customer workspace.</p></article></section>
     </>}
 
-    {!session && mode !== 'home' && <section className="panel">
+    {!session && mode !== 'home' && mode !== 'reset-password' && <section className="panel">
       <button className="back" onClick={()=>{setMode('home');setMessage('');}}>← Back</button>
       <p className="eyebrow">{mode === 'admin-login' ? 'SECURE ADMINISTRATOR ACCESS' : 'CUSTOMER ACCESS'}</p>
-      <h2>{mode==='register'?'Create an account':mode==='admin-login'?'Administrator login':'Welcome back'}</h2>
-      <form onSubmit={submitAuth}>
+      <h2>{mode==='register'?'Create an account':mode==='admin-login'?'Administrator login':mode==='forgot-password'?'Reset your password':'Welcome back'}</h2>
+      {mode === 'forgot-password' ? <form onSubmit={sendPasswordReset}>
+        <p>Enter the email address you used to register. We will send you a secure link to choose a new password.</p>
+        <label>Email address<input type="email" required autoComplete="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>
+        <button disabled={busy}>{busy?'Sending…':'Send reset link'}</button>
+      </form> : <form onSubmit={submitAuth}>
         {mode==='register' && <><label>Full name<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
-          <label>Phone number<input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label></>}
+          <label>Phone number<input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label>
+          <label>Country<select required value={form.country} onChange={e=>{const v=e.target.value;const map={'Nigeria':'NGN','United States':'USD','United Kingdom':'GBP','France':'EUR','Canada':'CAD','Australia':'AUD','South Africa':'ZAR','Ghana':'GHS','Kenya':'KES','India':'INR','Japan':'JPY','Switzerland':'CHF','Singapore':'SGD','United Arab Emirates':'AED','New Zealand':'NZD'};setForm({...form,country:v,currency:map[v]||form.currency})}}><option>Nigeria</option><option>United States</option><option>United Kingdom</option><option>France</option><option>Canada</option><option>Australia</option><option>South Africa</option><option>Ghana</option><option>Kenya</option><option>India</option><option>Japan</option><option>Switzerland</option><option>Singapore</option><option>United Arab Emirates</option><option>New Zealand</option></select></label>
+          <label>Preferred account currency<select required value={form.currency} onChange={e=>setForm({...form,currency:e.target.value})}><option value="NGN">NGN — Nigerian naira</option><option value="USD">USD — US dollar</option><option value="GBP">GBP — Pound sterling</option><option value="EUR">EUR — Euro</option><option value="CAD">CAD — Canadian dollar</option><option value="AUD">AUD — Australian dollar</option><option value="ZAR">ZAR — South African rand</option><option value="GHS">GHS — Ghanaian cedi</option><option value="KES">KES — Kenyan shilling</option><option value="INR">INR — Indian rupee</option><option value="JPY">JPY — Japanese yen</option><option value="CHF">CHF — Swiss franc</option><option value="SGD">SGD — Singapore dollar</option><option value="AED">AED — UAE dirham</option><option value="NZD">NZD — New Zealand dollar</option></select></label></>}
         <label>Email address<input type="email" required autoComplete="username" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>
-        <label>Password<input type="password" minLength="8" required autoComplete={mode==='register'?'new-password':'current-password'} value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label>
-        <button disabled={busy}>{busy?'Please wait…':mode==='register'?'Submit application':mode==='admin-login'?'Sign in to admin dashboard':'Log in'}</button>
-      </form>
+        {mode !== 'forgot-password' && <><label>Password<input type="password" minLength="8" required autoComplete={mode==='register'?'new-password':'current-password'} value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label>
+        <button disabled={busy}>{busy?'Please wait…':mode==='register'?'Submit application':mode==='admin-login'?'Sign in to admin dashboard':'Log in'}</button></>}
+      </form>}
+      {mode==='login' && <p className="switch" onClick={()=>{setMessage('');setMode('forgot-password')}}>Forgot your password?</p>}
       {mode==='login' && <p className="switch" onClick={()=>setMode('register')}>New here? Open an account</p>}
       {mode==='register' && <p className="switch" onClick={()=>setMode('login')}>Already registered? Log in</p>}
+      {mode==='forgot-password' && <p className="switch" onClick={()=>{setMessage('');setMode('login')}}>Back to login</p>}
       {mode==='admin-login' && <p className="hint">Administrator access is restricted to an approved admin profile. Customer accounts cannot enter this dashboard.</p>}
       {message && <p className="message">{message}</p>}
     </section>}
 
-    {session && busy && !profile && <section className="panel"><p>Loading your secure workspace…</p></section>}
+    {mode === 'reset-password' && <section className="panel">
+      <p className="eyebrow">ACCOUNT RECOVERY</p><h2>Choose a new password</h2>
+      <p>Enter a new password of at least 8 characters for your account.</p>
+      <form onSubmit={submitAuth}>
+        <label>New password<input type="password" minLength="8" required autoComplete="new-password" value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label>
+        <button disabled={busy}>{busy?'Updating…':'Save new password'}</button>
+      </form>
+      {message && <p className="message">{message}</p>}
+    </section>}
 
-    {session && profile && isAdmin && <section className="dashboard">
+    {session && mode !== 'reset-password' && busy && !profile && <section className="panel"><p>Loading your secure workspace…</p></section>}
+
+    {session && mode !== 'reset-password' && profile && isAdmin && <section className="dashboard">
       <div className="dashboard-head"><div><p className="eyebrow">ADMINISTRATION</p><h1>Admin dashboard</h1><p>Signed in as {session.user.email}</p></div><button className="secondary" onClick={loadDashboard} disabled={busy}>Refresh</button></div>
       <div className="stats"><article><small>PENDING APPLICATIONS</small><strong>{pending.length}</strong></article><article><small>REGISTERED PROFILES LOADED</small><strong>{customers.length}</strong></article><article><small>ADMIN ACCESS</small><strong>Approved</strong></article></div>
       <section className="panel wide"><div className="section-heading"><h2>Pending applications</h2><span>{pending.length} awaiting review</span></div>
@@ -153,20 +218,21 @@ function App() {
       {message && <p className="message">{message}</p>}
     </section>}
 
-    {session && profile && !isAdmin && <section className="panel">
-      <p className="eyebrow">CUSTOMER WORKSPACE</p><h2>Hello, {profile.full_name || session.user.email}</h2>
+    {session && mode !== 'reset-password' && profile && !isAdmin && <section className="panel">
+      <p className="eyebrow">CUSTOMER WORKSPACE</p><div className="customer-welcome"><div><h2>Hello, {profile.full_name || session.user.email}</h2><p>Your market and account overview.</p></div><img src="https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=240&q=80" alt="Professional investment adviser"/></div>
       <p>Application status: <b>{profile.approval_status || 'Loading'}</b></p>
       {mode==='admin-login' && <div className="notice">This account does not have approved administrator access. Please use an approved administrator account.</div>}
       {profile.approval_status==='pending' && <div className="notice">Your application is awaiting administrator review. You will be able to access your account after approval.</div>}
       {profile.approval_status==='rejected' && <div className="notice">Your application was not approved. Please contact the platform administrator.</div>}
       {profile.approval_status==='approved' && profile.role!=='admin' && <>
+        <div className="customer-market"><div><p className="eyebrow">MARKET SNAPSHOT</p><h3>Market movement</h3><p>Illustrative trading line for interface preview only. Not live market data.</p></div><svg viewBox="0 0 520 130" role="img" aria-label="Illustrative market trend line"><polyline points="0,105 45,91 90,98 135,65 180,76 225,48 270,58 315,28 360,43 405,18 450,30 520,8" fill="none" stroke="#c4a05c" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
         <h3>Your account</h3>{account ? <><div className="account"><small>ACCOUNT NUMBER</small><strong>{account.account_number}</strong><small>AVAILABLE BALANCE</small><strong>{Number(account.balance).toLocaleString(undefined,{style:'currency',currency:account.currency||'NGN'})}</strong></div>
           <h3>Recent activity</h3>{transactions.length ? transactions.map(t=><div className="person" key={t.id}><span>{t.description}</span><b>{t.amount} {account.currency}</b></div>) : <p>No transactions yet.</p>}</> : <p>Your account will appear here after activation.</p>}
       </>}
       {message && <p className="message">{message}</p>}
     </section>}
 
-    {session && !profile && !busy && <section className="panel"><p>We couldn't load your profile. {message}</p><button onClick={logout}>Sign out</button></section>}
+    {session && mode !== 'reset-password' && !profile && !busy && <section className="panel"><p>We couldn't load your profile. {message}</p><button onClick={logout}>Sign out</button></section>}
     <footer>© Prime Crest Brokers · Information and account access platform. No deposits, custody or trading execution are enabled by this release.</footer>
   </main>;
 }
