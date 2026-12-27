@@ -454,7 +454,7 @@ function App() {
       </form> : <form onSubmit={submitAuth}>
         {mode==='register' && <><label>Full name<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
           <label>Phone number<input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label>
-          <label>Country<select required value={form.country_code} onChange={e=>setForm({...form,country_code:e.target.value})}><option value="">Select your country</option>{countries.map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label>
+          <label>Country<select required value={form.country_code} onChange={e=>setForm({...form,country_code:e.target.value})}><option value="">Select your country</option>{[...countries].sort((a,b)=>a.country_code==='US'?-1:b.country_code==='US'?1:a.country_name.localeCompare(b.country_name)).map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label>
           <div className="currency-preview"><span>Automatically assigned account currency</span><strong>{selectedCurrency ? `${selectedCurrency.currency_code} — ${selectedCurrency.currency_name}` : 'Select a country to see its currency'}</strong></div></>}
         <label>Email address<input type="email" required autoComplete="username" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>
         {mode !== 'forgot-password' && <><label>Password<input type="password" minLength="8" required autoComplete={mode==='register'?'new-password':'current-password'} value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label>
