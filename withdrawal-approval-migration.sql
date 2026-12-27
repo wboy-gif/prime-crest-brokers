@@ -85,9 +85,9 @@ BEGIN
     END IF;
 
     INSERT INTO public.account_ledger_entries
-      (account_id, entry_type, amount, description)
+      (user_id, account_id, entry_type, amount, description)
     VALUES
-      (v_request.account_id, 'debit', v_request.amount,
+      (v_request.user_id, v_request.account_id, 'debit', v_request.amount,
        COALESCE(NULLIF(BTRIM(p_admin_note), ''),
          'Withdrawal request approved by administrator'));
   END IF;
