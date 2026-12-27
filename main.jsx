@@ -383,6 +383,22 @@ function App() {
     const timer = setInterval(refreshRequests, 7000);
     return () => clearInterval(timer);
   }, [isAdmin]);
+  useEffect(() => {
+    if (!session || !profile || isAdmin || profile.approval_status !== 'approved' || !account?.id || !supabase) return;
+    const refreshCustomerAccount = async () => {
+      const [accountResult, requestResult, transactionResult] = await Promise.all([
+        supabase.from('accounts').select('*').eq('id',account.id).maybeSingle(),
+        supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50),
+        supabase.from('account_ledger_entries').select('*').eq('account_id',account.id).order('created_at',{ascending:false}).limit(10)
+      ]);
+      if (!accountResult.error && accountResult.data) setAccount(accountResult.data);
+      if (!requestResult.error) setAccountRequests(requestResult.data || []);
+      if (!transactionResult.error) setTransactions(transactionResult.data || []);
+    };
+    const timer = setInterval(refreshCustomerAccount, 5000);
+    return () => clearInterval(timer);
+  }, [session, profile, isAdmin, account?.id]);
+
   const filteredCustomers = customers.filter(customer => {
     const query = customerSearch.trim().toLowerCase();
     if (!query) return true;
