@@ -8,12 +8,11 @@ export default async function handler(req, res) {
 
   const url = process.env.VITE_SUPABASE_URL;
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
-  if (!url || !anonKey || !serviceKey) {
+  if (!url || !anonKey) {
     return res.status(500).json({ error: 'Secure request review is not configured.' });
   }
 
-  const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  const token = (req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
   const { requestId, status, adminNote = '' } = req.body || {};
   if (!token) return res.status(401).json({ error: 'Please sign in again.' });
   if (
@@ -27,53 +26,25 @@ export default async function handler(req, res) {
   }
 
   try {
-    // Validate the caller using their own session and the security-definer admin check.
-    // This avoids querying the profiles table directly from the API.
     const userDb = createClient(url, anonKey, {
       auth: { autoRefreshToken: false, persistSession: false },
       global: { headers: { Authorization: `Bearer ${token}` } }
     });
+
     const { data: auth, error: authError } = await userDb.auth.getUser(token);
     if (authError || !auth?.user) {
       return res.status(401).json({ error: 'Your session is invalid. Please sign in again.' });
     }
 
-    const { data: isAdmin, error: adminError } = await userDb.rpc('is_admin');
-    if (adminError) throw adminError;
-    if (isAdmin !== true) {
-      return res.status(403).json({ error: 'Only an approved administrator can review requests.' });
-    }
-
-    // Use the server-only key for the protected request update.
-    const adminDb = createClient(url, serviceKey, {
-      auth: { autoRefreshToken: false, persistSession: false }
+    const { data, error } = await userDb.rpc('admin_review_account_request', {
+      p_request_id: requestId,
+      p_status: status,
+      p_admin_note: adminNote.trim() || null
     });
-    const { data: request, error: requestError } = await adminDb
-      .from('account_requests')
-      .select('id, status')
-      .eq('id', requestId)
-      .maybeSingle();
-    if (requestError) throw requestError;
-    if (!request) return res.status(404).json({ error: 'Request not found.' });
-    if (request.status !== 'pending') {
-      return res.status(409).json({ error: 'This request has already been reviewed.' });
-    }
 
-    const { data: updated, error: updateError } = await adminDb
-      .from('account_requests')
-      .update({
-        status,
-        admin_note: adminNote.trim() || null,
-        reviewed_by: auth.user.id,
-        reviewed_at: new Date().toISOString()
-      })
-      .eq('id', requestId)
-      .eq('status', 'pending')
-      .select('id')
-      .maybeSingle();
-    if (updateError) throw updateError;
-    if (!updated) {
-      return res.status(409).json({ error: 'This request has already been reviewed.' });
+    if (error) throw error;
+    if (data !== true) {
+      return res.status(409).json({ error: 'The request was not changed. Refresh and check its current status.' });
     }
 
     return res.status(200).json({ success: true });
