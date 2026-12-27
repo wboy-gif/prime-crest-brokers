@@ -104,11 +104,12 @@ function App() {
       if (a.error) setMessage('Customer profiles loaded, but account details could not be read: ' + a.error.message);
     } else if (p.data?.approval_status === 'approved') {
       const a = await supabase.from('accounts').select('*').eq('user_id',uid).maybeSingle();
+      if (a.error) setMessage('Your profile loaded, but account details could not be loaded: ' + a.error.message);
       if (!a.error) {
         setAccount(a.data);
         if (a.data) {
           const tx = await supabase.from('account_ledger_entries').select('*').eq('account_id',a.data.id).order('created_at',{ascending:false}).limit(10);
-          if (!tx.error) setTransactions(tx.data || []);
+          if (!tx.error) setTransactions(tx.data || []); else setMessage('Account loaded, but transaction history could not be loaded: ' + tx.error.message);
           const requestRows = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',a.data.id).order('created_at',{ascending:false}).limit(50);
           if (!requestRows.error) setAccountRequests(requestRows.data || []); else setMessage('Account loaded, but request history is unavailable: ' + requestRows.error.message);
         }
@@ -258,9 +259,8 @@ function App() {
     const accountNumber = directFunding.accountNumber.trim();
     const amount = Number(directFunding.amount);
     const reference = directFunding.reference.trim();
-    if (!/^\\d{12}$/.test(accountNumber)) { setMessage('Enter the customer’s 12-digit account number.'); return; }
+    if (!/^\d{12}$/.test(accountNumber)) { setMessage('Enter the customer’s 12-digit account number.'); return; }
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) { setMessage('Enter a valid funding amount greater than zero.'); return; }
-    if (!reference) { setMessage('Enter a payment verification reference before funding.'); return; }
     setBusy(true); setMessage('');
     try {
       const {data: target, error: lookupError} = await supabase.from('accounts').select('user_id,account_number,currency,status').eq('account_number', accountNumber).maybeSingle();
@@ -268,7 +268,7 @@ function App() {
       if (!target) throw new Error('No customer account was found with that account number.');
       if (target.status !== 'active') throw new Error('This customer account is not active.');
       if (!window.confirm(`Confirm ${amount.toLocaleString()} ${target.currency} has already been received and verified for account ${target.account_number}? This will increase the real balance and create a permanent ledger entry.`)) return;
-      const {error} = await supabase.rpc('admin_fund_customer_account', {p_user_id:target.user_id,p_amount:amount,p_note:reference});
+      const {error} = await supabase.rpc('admin_fund_customer_account', {p_user_id:target.user_id,p_amount:amount,p_note:reference || 'Administrator funding — payment received and verified'});
       if (error) throw error;
       setDirectFunding({accountNumber:'',amount:'',reference:''});
       setMessage(`Account ${target.account_number} funded successfully. The balance and ledger have been updated.`);
@@ -397,9 +397,9 @@ function App() {
       <section className="panel wide"><div className="section-heading"><h2>Fund by account number</h2><span>Administrator only</span></div>
         <p>Enter the customer’s account number, funding amount and verified payment reference. The account balance and transaction ledger update together after confirmation.</p>
         <form className="request-form" onSubmit={fundByAccountNumber}>
-          <label>Customer account number<input inputMode="numeric" maxLength="12" required pattern="[0-9]{12}" placeholder="Enter 12-digit account number" value={directFunding.accountNumber} onChange={e=>setDirectFunding(current=>({...current,accountNumber:e.target.value.replace(/\\D/g,'').slice(0,12)}))}/></label>
+          <label>Customer account number<input inputMode="numeric" maxLength="12" required pattern="[0-9]{12}" placeholder="Enter 12-digit account number" value={directFunding.accountNumber} onChange={e=>setDirectFunding(current=>({...current,accountNumber:e.target.value.replace(/\D/g,'').slice(0,12)}))}/></label>
           <label>Funding amount<input type="number" min="0.01" step="0.01" required placeholder="Amount in customer account currency" value={directFunding.amount} onChange={e=>setDirectFunding(current=>({...current,amount:e.target.value}))}/></label>
-          <label>Verified payment reference<input maxLength="250" required placeholder="Receipt or payment reference" value={directFunding.reference} onChange={e=>setDirectFunding(current=>({...current,reference:e.target.value}))}/></label>
+          <label>Payment reference or note (optional)<input maxLength="250" placeholder="Optional receipt or internal note" value={directFunding.reference} onChange={e=>setDirectFunding(current=>({...current,reference:e.target.value}))}/></label>
           <button disabled={busy}>{busy?'Processing…':'Fund customer account'}</button>
         </form>
       </section>
