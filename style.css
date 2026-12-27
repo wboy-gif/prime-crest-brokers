@@ -267,3 +267,22 @@ button{background:#62b957;color:#06130b}
 :root[data-theme="light"] .drawer-link:hover span,:root[data-theme="light"] .drawer-link:focus-visible span{color:#174225}
 :root[data-theme="light"] .drawer-bottom{border-color:#e5eaf1;color:#718096}
 @media(max-width:620px){.top{padding:9px 0}.brand-lockup{gap:7px}.bank-mark{width:35px;height:35px;flex-basis:35px}.bank-mark svg{width:26px;height:26px}.brand{font-size:11px}.brand small{font-size:7px}.menu-toggle{width:37px;height:37px;flex-basis:37px}.top-utilities{gap:4px}.top-utilities button{font-size:10px;padding:7px 8px}}
+
+
+/* Drawer utility controls and live chat shortcut */
+.drawer-tools{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:14px 0 13px;margin-top:12px;border-top:1px solid #26384e}
+.drawer-tool{display:flex;align-items:center;gap:8px;justify-content:flex-start;min-height:42px;padding:9px 10px;border-radius:9px;background:#14243a;border:1px solid #2a4058;color:#dce7f3;font-size:12px;font-weight:700}
+.drawer-tool>span{font-size:17px;color:#9bd5a2}
+.drawer-tool.drawer-signout{grid-column:1/-1;background:#30202a;border-color:#56313c;color:#ffdce1}
+.drawer-tool.drawer-signout>span{color:#ff9b9b}
+.chat-menu-icon{position:relative;display:inline-grid;place-items:center;width:22px;height:19px;margin-right:1px;border:1.7px solid currentColor;border-radius:6px;font-size:0;flex:0 0 22px;color:#91dca5}
+.chat-menu-icon:before{content:"";position:absolute;left:4px;bottom:-4px;width:6px;height:6px;border-left:1.7px solid currentColor;transform:skewY(-35deg);background:#091525}
+.chat-menu-icon:after{content:"";position:absolute;width:9px;height:1.5px;left:5px;top:6px;background:currentColor;box-shadow:0 4px 0 currentColor}
+.chat-menu-icon i{position:absolute;right:-4px;top:-4px;width:8px;height:8px;border:1.5px solid #091525;border-radius:50%;background:#4bd477;box-shadow:0 0 0 2px #4bd47735}
+:root[data-theme="light"] .drawer-tools{border-color:#e5eaf1}
+:root[data-theme="light"] .drawer-tool{background:#f2f5f8;border-color:#dce4ec;color:#23344c}
+:root[data-theme="light"] .drawer-tool>span{color:#287b43}
+:root[data-theme="light"] .drawer-tool.drawer-signout{background:#fff0f0;border-color:#f0d1d1;color:#8b3030}
+:root[data-theme="light"] .drawer-tool.drawer-signout>span{color:#b44444}
+:root[data-theme="light"] .chat-menu-icon:before{background:#fff}
+:root[data-theme="light"] .chat-menu-icon i{border-color:#fff}
