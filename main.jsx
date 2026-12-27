@@ -17,6 +17,7 @@ function App() {
   const [pending, setPending] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [customerSearch, setCustomerSearch] = useState('');
+  const [countryEdits, setCountryEdits] = useState({});
 
   useEffect(() => {
     if (!supabase) return;
@@ -176,6 +177,25 @@ function App() {
     }
   }
 
+  async function saveCustomerCountry(userId) {
+    const countryCode = countryEdits[userId];
+    if (!countryCode || !session?.access_token) { setMessage('Choose a country first.'); return; }
+    setBusy(true); setMessage('');
+    try {
+      const response = await fetch('/api/admin-update-customer-country', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+        body: JSON.stringify({ userId, countryCode })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'The country could not be saved.');
+      setMessage(`Country saved: ${result.country}. Default account currency: ${result.currency}.`);
+      await loadDashboard();
+    } catch (err) {
+      setMessage(err.message || 'The country could not be saved.');
+    } finally { setBusy(false); }
+  }
+
   async function logout() {
     if (supabase) await supabase.auth.signOut();
     setAccount(null); setTransactions([]); setProfile(null); setMode('home');
@@ -265,7 +285,7 @@ function App() {
       </section>
       <section className="panel wide"><div className="section-heading"><h2>Customer profiles</h2><span>{filteredCustomers.length} of {customers.length} profiles</span></div>
         <label className="customer-search-label">Search customers<input className="customer-search" type="search" placeholder="Search name, email, phone, country or account number" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/></label>
-        {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small>{x.account ? <><small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: {x.account.status}</small><div className="admin-activity"><b>Recent transactions</b>{x.recentTransactions?.length ? x.recentTransactions.map(t=><small key={t.id}>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'} · {t.description || t.type || 'Account transaction'} · {t.amount ?? 'Amount unavailable'} {x.account.currency}{t.status ? ` · ${t.status}` : ''}</small>) : <small>No transactions recorded.</small>}</div></> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
+        {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><div className="country-edit"><label>Set customer country<select value={countryEdits[x.user_id] ?? x.country_code ?? ''} onChange={e=>setCountryEdits(current=>({...current,[x.user_id]:e.target.value}))}><option value="">Select country</option>{countries.map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label><button className="small secondary" disabled={busy || !(countryEdits[x.user_id] ?? x.country_code)} onClick={()=>saveCustomerCountry(x.user_id)}>Save country</button></div>{x.account ? <><small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: {x.account.status}</small><div className="admin-activity"><b>Recent transactions</b>{x.recentTransactions?.length ? x.recentTransactions.map(t=><small key={t.id}>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'} · {t.description || t.type || 'Account transaction'} · {t.amount ?? 'Amount unavailable'} {x.account.currency}{t.status ? ` · ${t.status}` : ''}</small>) : <small>No transactions recorded.</small>}</div></> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
       </section>
       <p className="hint">Customer approval and profile information are shown here. Deposit/payment controls are not enabled in this release.</p>
       {message && <p className="message">{message}</p>}
