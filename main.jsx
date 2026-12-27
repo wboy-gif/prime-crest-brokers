@@ -21,7 +21,7 @@ function App() {
   const [accountRequests, setAccountRequests] = useState([]);
   const [adminRequests, setAdminRequests] = useState([]);
   const [requestForm, setRequestForm] = useState({type:'deposit',amount:'',note:''});
-  const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:'',reference:''});
+  const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:''});
 
   useEffect(() => {
     if (!supabase) return;
@@ -59,9 +59,10 @@ function App() {
   async function loadDashboard() {
     if (!session || !supabase) return;
     setBusy(true);
+    try {
     const uid = session.user.id;
     const p = await supabase.from('profiles').select('*').eq('user_id', uid).maybeSingle();
-    if (p.error) { setMessage(p.error.message); setBusy(false); return; }
+    if (p.error) { setMessage('We could not load your profile: ' + p.error.message); return; }
     setProfile(p.data);
     if (p.data?.role === 'admin' && p.data?.approval_status === 'approved') {
       const [q, c, a] = await Promise.all([
@@ -113,7 +114,11 @@ function App() {
         }
       }
     }
-    setBusy(false);
+    } catch (error) {
+      setMessage(error?.message || 'We could not load your dashboard. Please refresh and try again.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function submitAuth(e) {
@@ -227,7 +232,6 @@ function App() {
     e.preventDefault();
     const accountNumber = directFunding.accountNumber.trim();
     const amount = Number(directFunding.amount);
-    const reference = directFunding.reference.trim();
     if (!/^\d{12}$/.test(accountNumber)) { setMessage('Enter the customer’s 12-digit account number.'); return; }
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) { setMessage('Enter a valid funding amount greater than zero.'); return; }
     setBusy(true); setMessage('');
@@ -239,7 +243,7 @@ function App() {
       if (!window.confirm(`Confirm ${amount.toLocaleString()} ${target.currency} has already been received and verified for account ${target.account_number}? This will increase the real balance and create a permanent ledger entry.`)) return;
       const {error} = await supabase.rpc('admin_fund_customer_account', {p_user_id:target.user_id,p_amount:amount,p_note:'Administrator funding — payment received and verified'});
       if (error) throw error;
-      setDirectFunding({accountNumber:'',amount:'',reference:''});
+      setDirectFunding({accountNumber:'',amount:''});
       setMessage(`Account ${target.account_number} funded successfully. The balance and ledger have been updated.`);
       await loadDashboard();
     } catch (error) {
