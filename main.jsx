@@ -1,3 +1,4 @@
+// Deployment refresh: latest withdrawal request updates
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { supabase, isSupabaseConfigured } from './supabase.js';
