@@ -62,16 +62,34 @@ function App() {
       const [q, c, a] = await Promise.all([
         supabase.from('profiles').select('user_id,full_name,email,phone,country_code,approval_status,created_at').eq('approval_status','pending').order('created_at'),
         supabase.from('profiles').select('user_id,full_name,email,phone,country_code,role,approval_status,created_at').order('created_at',{ascending:false}).limit(100),
-        supabase.from('accounts').select('user_id,account_number,currency,balance,status')
+        supabase.from('accounts').select('id,user_id,account_number,currency,balance,status')
       ]);
       if (q.error) setMessage(q.error.message); else setPending(q.data || []);
       if (c.error) setMessage(c.error.message);
       else {
-        const accountsByUser = Object.fromEntries((a.data || []).map(row => [row.user_id, row]));
-        setCustomers((c.data || []).map(customer => ({
-          ...customer,
-          account: accountsByUser[customer.user_id] || null
-        })));
+        const accounts = a.data || [];
+        const accountsByUser = Object.fromEntries(accounts.map(row => [row.user_id, row]));
+        let transactionsByAccount = {};
+        if (accounts.length) {
+          const tx = await supabase.from('account_transactions').select('*').in('account_id', accounts.map(row => row.id)).order('created_at', {ascending:false}).limit(200);
+          if (tx.error) setMessage('Account details loaded, but transaction history is not available to this admin account: ' + tx.error.message);
+          else {
+            transactionsByAccount = (tx.data || []).reduce((grouped, transaction) => {
+              const key = transaction.account_id;
+              if (!grouped[key]) grouped[key] = [];
+              if (grouped[key].length < 5) grouped[key].push(transaction);
+              return grouped;
+            }, {});
+          }
+        }
+        setCustomers((c.data || []).map(customer => {
+          const customerAccount = accountsByUser[customer.user_id] || null;
+          return {
+            ...customer,
+            account: customerAccount,
+            recentTransactions: customerAccount ? (transactionsByAccount[customerAccount.id] || []) : []
+          };
+        }));
       }
       if (a.error) setMessage('Customer profiles loaded, but account details could not be read: ' + a.error.message);
     } else if (p.data?.approval_status === 'approved') {
@@ -247,7 +265,7 @@ function App() {
       </section>
       <section className="panel wide"><div className="section-heading"><h2>Customer profiles</h2><span>{filteredCustomers.length} of {customers.length} profiles</span></div>
         <label className="customer-search-label">Search customers<input className="customer-search" type="search" placeholder="Search name, email, phone, country or account number" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/></label>
-        {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small>{x.account ? <small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: {x.account.status}</small> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
+        {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small>{x.account ? <><small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: {x.account.status}</small><div className="admin-activity"><b>Recent transactions</b>{x.recentTransactions?.length ? x.recentTransactions.map(t=><small key={t.id}>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'} · {t.description || t.type || 'Account transaction'} · {t.amount ?? 'Amount unavailable'} {x.account.currency}{t.status ? ` · ${t.status}` : ''}</small>) : <small>No transactions recorded.</small>}</div></> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
       </section>
       <p className="hint">Customer approval and profile information are shown here. Deposit/payment controls are not enabled in this release.</p>
       {message && <p className="message">{message}</p>}
