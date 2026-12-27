@@ -348,18 +348,78 @@ function App() {
       {message && <p className="message">{message}</p>}
     </section>}
 
-    {session && mode !== 'reset-password' && profile && !isAdmin && <section className="panel">
-      <p className="eyebrow">CUSTOMER WORKSPACE</p><div className="customer-welcome"><div><h2>Hello, {profile.full_name || session.user.email}</h2><p>Your market and account overview.</p></div><img src="https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=240&q=80" alt="Professional investment adviser"/></div>
-      <p>Application status: <b>{profile.approval_status || 'Loading'}</b></p>
-       {profile.country_code && <p>Registered country: <b>{countries.find(country => country.country_code === profile.country_code)?.country_name || profile.country_code}</b></p>}
-      {mode==='admin-login' && <div className="notice">This account does not have approved administrator access. Please use an approved administrator account.</div>}
-      {profile.approval_status==='pending' && <div className="notice">Your application is awaiting administrator review. You will be able to access your account after approval.</div>}
+    {session && mode !== 'reset-password' && profile && !isAdmin && <section className="customer-dashboard">
+      <header className="customer-dashboard-head">
+        <div><p className="eyebrow">PRIME CREST BROKERS</p><h1>Dashboard</h1><p>Welcome back, {profile.full_name || session.user.email}</p></div>
+        <div className="customer-avatar" aria-hidden="true">●</div>
+      </header>
+
+      <div className="customer-balance-card">
+        <div className="balance-card-top"><span>Available account balance</span><span className={`status ${account?.status || profile.approval_status}`}>{account?.status || profile.approval_status}</span></div>
+        <strong>{account ? Number(account.balance || 0).toLocaleString(undefined,{style:'currency',currency:account.currency || 'USD'}) : 'Account pending'}</strong>
+        <div className="balance-card-bottom">
+          <div><small>ACCOUNT NUMBER</small><b>{account?.account_number || 'Not created yet'}</b></div>
+          <div><small>CURRENCY</small><b>{account?.currency || '—'}</b></div>
+        </div>
+      </div>
+
+      <div className="customer-shortcuts">
+        <button disabled={!account || account.status !== 'active'} onClick={()=>setRequestForm(current=>({...current,type:'deposit'}))}>＋<span>Deposit</span></button>
+        <button disabled={!account || account.status !== 'active'} onClick={()=>setRequestForm(current=>({...current,type:'withdrawal'}))}>↗<span>Withdraw</span></button>
+        <button onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}>▣<span>Accounts</span></button>
+        <button onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}>↔<span>Activity</span></button>
+      </div>
+
+      <div className="customer-overview-grid">
+        <article className="customer-info-card">
+          <div className="customer-card-heading"><span className="customer-card-icon">▥</span><div><b>Investment portfolio</b><small>Your recorded investment holdings</small></div></div>
+          <strong className="customer-metric">No holdings recorded</strong>
+          <p>Investment positions and performance will appear here when the investment portfolio service is enabled.</p>
+        </article>
+        <article className="customer-info-card">
+          <div className="customer-card-heading"><span className="customer-card-icon">◷</span><div><b>Account activity</b><small>Recent recorded transactions</small></div></div>
+          <strong className="customer-metric">{transactions.length}</strong>
+          <p>Recorded transaction{transactions.length === 1 ? '' : 's'} on this account.</p>
+        </article>
+      </div>
+
+      {profile.approval_status==='pending' && <div className="notice">Your application is awaiting administrator review. Your account features will become available after approval.</div>}
       {profile.approval_status==='rejected' && <div className="notice">Your application was not approved. Please contact the platform administrator.</div>}
+
       {profile.approval_status==='approved' && profile.role!=='admin' && <>
-        <div className="customer-market"><div><p className="eyebrow">MARKET SNAPSHOT</p><h3>Market movement</h3><p>Illustrative trading line for interface preview only. Not live market data.</p></div><svg viewBox="0 0 520 130" role="img" aria-label="Illustrative market trend line"><polyline points="0,105 45,91 90,98 135,65 180,76 225,48 270,58 315,28 360,43 405,18 450,30 520,8" fill="none" stroke="#c4a05c" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
-        <h3>Your account</h3>{account ? <><div className="account"><small>ACCOUNT NUMBER</small><strong>{account.account_number}</strong><small>ACCOUNT CURRENCY</small><strong>{account.currency}</strong><small>ACCOUNT STATUS</small><strong>{account.status || 'Active'}</strong><small>AVAILABLE BALANCE</small><strong>{Number(account.balance).toLocaleString(undefined,{style:'currency',currency:account.currency||'NGN'})}</strong></div>
-          <h3>Deposit or withdrawal request</h3><p className="hint">Submit a request for administrator review. This form does not transfer money or change your balance.</p><form className="request-form" onSubmit={submitAccountRequest}><label>Request type<select value={requestForm.type} onChange={e=>setRequestForm({...requestForm,type:e.target.value})}><option value="deposit">Deposit</option><option value="withdrawal">Withdrawal</option></select></label><label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder="Enter amount"/></label><label>Note (optional)<input maxLength="500" value={requestForm.note} onChange={e=>setRequestForm({...requestForm,note:e.target.value})} placeholder="Add a reference or note"/></label><button disabled={busy || account.status!=='active'}>{busy?'Submitting…':'Submit request'}</button></form><h3>My deposit and withdrawal requests</h3>{accountRequests.length ? accountRequests.map(item=><div className="person" key={item.id}><div><b>{item.request_type.toUpperCase()} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{new Date(item.created_at).toLocaleString()} · {item.status}</small>{item.customer_note && <small>Note: {item.customer_note}</small>}{item.admin_note && <small>Admin response: {item.admin_note}</small>}</div><span className={`status ${item.status}`}>{item.status}</span></div>) : <p>No requests submitted yet.</p>}<h3>Recent activity</h3>{transactions.length ? transactions.map(t=><div className="person" key={t.id}><span>{t.description}</span><b>{t.amount} {account.currency}</b></div>) : <p>No transactions yet.</p>}</> : <p>Your account will appear here after activation.</p>}
+        <section className="customer-info-card customer-section" id="customer-account-details">
+          <div className="customer-section-heading"><div><p className="eyebrow">ACCOUNT</p><h2>Accounts overview</h2></div><span className={`status ${account?.status || 'pending'}`}>{account?.status || 'Not created'}</span></div>
+          {account ? <div className="customer-account-details">
+            <div><small>Account number</small><b>{account.account_number}</b></div>
+            <div><small>Account currency</small><b>{account.currency}</b></div>
+            <div><small>Available balance</small><b>{Number(account.balance || 0).toLocaleString(undefined,{style:'currency',currency:account.currency || 'USD'})}</b></div>
+            <div><small>Account status</small><b>{account.status || 'Active'}</b></div>
+          </div> : <p>Your account will appear here after activation.</p>}
+        </section>
+
+        {account && <section className="customer-info-card customer-section" id="customer-request-form">
+          <div className="customer-section-heading"><div><p className="eyebrow">MOVE MONEY</p><h2>Deposit and withdrawal</h2></div></div>
+          <p className="customer-disclaimer">Submit a request for administrator review. Submitting a request does not transfer funds or change your balance.</p>
+          <div className="customer-request-tabs">
+            <button className={requestForm.type==='deposit'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'deposit'}))}>Deposit</button>
+            <button className={requestForm.type==='withdrawal'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'withdrawal'}))}>Withdrawal</button>
+          </div>
+          <form className="request-form" onSubmit={submitAccountRequest}>
+            <label>Request type<select value={requestForm.type} onChange={e=>setRequestForm({...requestForm,type:e.target.value})}><option value="deposit">Deposit</option><option value="withdrawal">Withdrawal</option></select></label>
+            <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder="Enter amount"/></label>
+            <label>Note (optional)<input maxLength="500" value={requestForm.note} onChange={e=>setRequestForm({...requestForm,note:e.target.value})} placeholder="Add a payment reference or note"/></label>
+            <button disabled={busy || account.status!=='active'}>{busy?'Submitting…':requestForm.type==='deposit'?'Submit deposit request':'Submit withdrawal request'}</button>
+          </form>
+        </section>}
+
+        <section className="customer-info-card customer-section" id="customer-activity">
+          <div className="customer-section-heading"><div><p className="eyebrow">HISTORY</p><h2>My requests</h2></div><span>{accountRequests.length} total</span></div>
+          {accountRequests.length ? accountRequests.map(item=><div className="customer-list-row" key={item.id}><div><b>{item.request_type.toUpperCase()} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{new Date(item.created_at).toLocaleString()}</small>{item.admin_note && <small>Admin response: {item.admin_note}</small>}</div><span className={`status ${item.status}`}>{item.status}</span></div>) : <p>No deposit or withdrawal requests yet.</p>}
+          <div className="customer-section-heading customer-activity-heading"><div><p className="eyebrow">TRANSACTIONS</p><h2>Recent activity</h2></div></div>
+          {transactions.length ? transactions.map(t=><div className="customer-list-row" key={t.id}><div><b>{t.description || t.type || 'Account transaction'}</b><small>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'}</small></div><b>{t.amount} {account?.currency}</b></div>) : <p>No completed transactions recorded yet.</p>}
+        </section>
       </>}
+
       {message && <p className="message">{message}</p>}
     </section>}
 
