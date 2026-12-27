@@ -20,6 +20,7 @@ function App() {
   const [countryEdits, setCountryEdits] = useState({});
   const [accountRequests, setAccountRequests] = useState([]);
   const [adminRequests, setAdminRequests] = useState([]);
+  const [adminRequestFilter, setAdminRequestFilter] = useState('all');
   const [requestForm, setRequestForm] = useState({type:'deposit',amount:'',note:''});
   const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:''});
 
@@ -211,11 +212,20 @@ function App() {
     } finally { setBusy(false); }
   }
 
+  function openCustomerRequest(type) {
+    setRequestForm(current => ({...current, type}));
+    document.getElementById('customer-request-form')?.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+
   async function submitAccountRequest(e) {
     e.preventDefault();
     const amount = Number(requestForm.amount);
     if (!account || account.status !== 'active') { setMessage('An active account is required to submit a request.'); return; }
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) { setMessage('Enter a valid amount greater than zero.'); return; }
+    if (requestForm.type === 'withdrawal' && amount > Number(account.balance || 0)) {
+      setMessage(`Your withdrawal request cannot exceed your available balance of ${Number(account.balance || 0).toLocaleString()} ${account.currency}.`);
+      return;
+    }
     setBusy(true); setMessage('');
     try {
       const { error } = await supabase.from('account_requests').insert({ user_id: session.user.id, account_id: account.id, request_type: requestForm.type, amount, currency: account.currency, customer_note: requestForm.note.trim() || null });
@@ -379,8 +389,14 @@ function App() {
         <label className="customer-search-label">Search customers<input className="customer-search" type="search" placeholder="Search name, email, phone, country or account number" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/></label>
         {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><div className="country-edit"><label>Set customer country<select value={countryEdits[x.user_id] ?? x.country_code ?? ''} onChange={e=>setCountryEdits(current=>({...current,[x.user_id]:e.target.value}))}><option value="">Select country</option>{countries.map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label><button className="small secondary" disabled={busy || !(countryEdits[x.user_id] ?? x.country_code)} onClick={()=>saveCustomerCountry(x.user_id)}>Save country</button></div>{x.account ? <><small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: {x.account.status}</small><div className="admin-activity"><b>Recent ledger activity</b>{x.recentTransactions?.length ? x.recentTransactions.map(t=><small key={t.id}>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'} · {t.description || t.entry_type || 'Account entry'} · {t.entry_type==='credit'?'+':'−'}{Number(t.amount).toFixed(2)} {x.account.currency}</small>) : <small>No ledger entries recorded.</small>}</div></div></> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
       </section>
-      <section className="panel wide"><div className="section-heading"><h2>Deposit and withdrawal requests</h2><span>{adminRequests.filter(item=>item.status==='pending').length} pending review</span></div>
-        {adminRequests.length===0 ? <p>No customer requests yet.</p> : adminRequests.map(item=>{ const owner=customers.find(customer=>customer.user_id===item.user_id); const ownerAccount=owner?.account; return <div className="person" key={item.id}><div><b>{item.request_type==='deposit'?'INVESTMENT FUNDING':'WITHDRAWAL'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{owner?.full_name || owner?.email || item.user_id} · Account {ownerAccount?.account_number || 'not loaded'}</small><small>Submitted: {new Date(item.created_at).toLocaleString()} · Status: {item.status}</small>{item.customer_note && <small>Customer note: {item.customer_note}</small>}{item.admin_note && <small>Admin note: {item.admin_note}</small>}</div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'approved')}>Approve request</button><button className="small danger" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'rejected')}>Reject</button></div>}</div>; })}
+      <section className="panel wide">
+        <div className="section-heading"><h2>Customer requests</h2><span>{adminRequests.filter(item=>item.status==='pending').length} pending review</span></div>
+        <div className="customer-request-tabs" role="group" aria-label="Filter customer requests">
+          <button className={adminRequestFilter==='all'?'active':''} onClick={()=>setAdminRequestFilter('all')}>All ({adminRequests.length})</button>
+          <button className={adminRequestFilter==='withdrawal'?'active':''} onClick={()=>setAdminRequestFilter('withdrawal')}>Withdrawals ({adminRequests.filter(item=>item.request_type==='withdrawal').length})</button>
+          <button className={adminRequestFilter==='deposit'?'active':''} onClick={()=>setAdminRequestFilter('deposit')}>Deposits ({adminRequests.filter(item=>item.request_type==='deposit').length})</button>
+        </div>
+        {adminRequests.filter(item=>adminRequestFilter==='all' || item.request_type===adminRequestFilter).length===0 ? <p>{adminRequestFilter==='withdrawal'?'No withdrawal applications have been submitted.':adminRequestFilter==='deposit'?'No deposit requests have been submitted.':'No customer requests yet.'}</p> : adminRequests.filter(item=>adminRequestFilter==='all' || item.request_type===adminRequestFilter).map(item=>{ const owner=customers.find(customer=>customer.user_id===item.user_id); const ownerAccount=owner?.account; return <div className="person" key={item.id}><div><b>{item.request_type==='deposit'?'INVESTMENT FUNDING APPLICATION':'WITHDRAWAL APPLICATION'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{owner?.full_name || owner?.email || item.user_id} · Account {ownerAccount?.account_number || 'not loaded'}</small><small>Submitted: {new Date(item.created_at).toLocaleString()} · Status: {item.status}</small>{item.customer_note && <small>Customer note: {item.customer_note}</small>}{item.admin_note && <small>Admin note: {item.admin_note}</small>}</div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'approved')}>Approve request</button><button className="small danger" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'rejected')}>Reject</button></div>}</div>; })}
       </section>
       <p className="hint">Reviewing a request does not move money or change account balances. Record and verify any actual payment separately.</p>
       {message && <p className="message">{message}</p>}
@@ -389,7 +405,7 @@ function App() {
     {session && mode !== 'reset-password' && profile && !isAdmin && <section className="customer-dashboard">
       <header className="customer-dashboard-head">
         <div><p className="eyebrow">PRIME CREST BROKERS</p><h1>Dashboard</h1><p>Welcome back, {profile.full_name || session.user.email}</p></div>
-        <div className="customer-avatar" aria-hidden="true">●</div>
+        <div className="actions"><button className="small secondary" onClick={loadDashboard} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh'}</button><div className="customer-avatar" aria-hidden="true">●</div></div>
       </header>
 
       <div className="customer-balance-card">
@@ -402,8 +418,8 @@ function App() {
       </div>
 
       <div className="customer-shortcuts">
-        <button disabled={!account || account.status !== 'active'} onClick={()=>setRequestForm(current=>({...current,type:'deposit'}))}>＋<span>Deposit</span></button>
-        <button disabled={!account || account.status !== 'active'} onClick={()=>setRequestForm(current=>({...current,type:'withdrawal'}))}>↗<span>Withdraw</span></button>
+        <button disabled={!account || account.status !== 'active'} onClick={()=>openCustomerRequest('deposit')}>＋<span>Deposit</span></button>
+        <button disabled={!account || account.status !== 'active'} onClick={()=>openCustomerRequest('withdrawal')}>↗<span>Withdraw</span></button>
         <button onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}>▣<span>Accounts</span></button>
         <button onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}>↔<span>Activity</span></button>
       </div>
