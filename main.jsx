@@ -18,6 +18,9 @@ function App() {
   const [customers, setCustomers] = useState([]);
   const [customerSearch, setCustomerSearch] = useState('');
   const [countryEdits, setCountryEdits] = useState({});
+  const [accountRequests, setAccountRequests] = useState([]);
+  const [adminRequests, setAdminRequests] = useState([]);
+  const [requestForm, setRequestForm] = useState({type:'deposit',amount:'',note:''});
 
   useEffect(() => {
     if (!supabase) return;
@@ -46,7 +49,7 @@ function App() {
 
   useEffect(() => {
     if (!session || !supabase) {
-      setProfile(null); setAccount(null); setTransactions([]); setPending([]); setCustomers([]);
+      setProfile(null); setAccount(null); setTransactions([]); setPending([]); setCustomers([]); setAccountRequests([]); setAdminRequests([]);
       return;
     }
     loadDashboard();
@@ -66,6 +69,9 @@ function App() {
         supabase.from('accounts').select('id,user_id,account_number,currency,balance,status')
       ]);
       if (q.error) setMessage(q.error.message); else setPending(q.data || []);
+      const requestsResult = await supabase.from('account_requests').select('id,user_id,account_id,request_type,amount,currency,status,customer_note,admin_note,created_at').order('created_at',{ascending:false}).limit(200);
+      if (requestsResult.error) setMessage('Customer data loaded, but account requests could not be read: ' + requestsResult.error.message);
+      else setAdminRequests(requestsResult.data || []);
       if (c.error) setMessage(c.error.message);
       else {
         const accounts = a.data || [];
@@ -100,6 +106,8 @@ function App() {
         if (a.data) {
           const tx = await supabase.from('account_transactions').select('*').eq('account_id',a.data.id).order('created_at',{ascending:false}).limit(10);
           if (!tx.error) setTransactions(tx.data || []);
+          const requestRows = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',a.data.id).order('created_at',{ascending:false}).limit(50);
+          if (!requestRows.error) setAccountRequests(requestRows.data || []); else setMessage('Account loaded, but request history is unavailable: ' + requestRows.error.message);
         }
       }
     }
@@ -196,6 +204,36 @@ function App() {
     } finally { setBusy(false); }
   }
 
+  async function submitAccountRequest(e) {
+    e.preventDefault();
+    const amount = Number(requestForm.amount);
+    if (!account || account.status !== 'active') { setMessage('An active account is required to submit a request.'); return; }
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) { setMessage('Enter a valid amount greater than zero.'); return; }
+    setBusy(true); setMessage('');
+    try {
+      const { error } = await supabase.from('account_requests').insert({ user_id: session.user.id, account_id: account.id, request_type: requestForm.type, amount, currency: account.currency, customer_note: requestForm.note.trim() || null });
+      if (error) throw error;
+      setRequestForm({type:'deposit',amount:'',note:''});
+      const refreshed = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50);
+      if (!refreshed.error) setAccountRequests(refreshed.data || []);
+      setMessage('Your request has been submitted. No money has been moved.');
+    } catch (error) { setMessage(error.message || 'Your request could not be submitted.'); }
+    finally { setBusy(false); }
+  }
+
+  async function reviewAccountRequest(requestId, status) {
+    if (!session?.access_token) return;
+    setBusy(true); setMessage('');
+    try {
+      const response = await fetch('/api/admin-review-account-request', { method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`}, body:JSON.stringify({requestId,status}) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'The request could not be reviewed.');
+      setMessage(`Request ${status}. No account balance was changed.`);
+      await loadDashboard();
+    } catch (error) { setMessage(error.message || 'The request could not be reviewed.'); }
+    finally { setBusy(false); }
+  }
+
   async function logout() {
     if (supabase) await supabase.auth.signOut();
     setAccount(null); setTransactions([]); setProfile(null); setMode('home');
@@ -287,7 +325,10 @@ function App() {
         <label className="customer-search-label">Search customers<input className="customer-search" type="search" placeholder="Search name, email, phone, country or account number" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/></label>
         {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><div className="country-edit"><label>Set customer country<select value={countryEdits[x.user_id] ?? x.country_code ?? ''} onChange={e=>setCountryEdits(current=>({...current,[x.user_id]:e.target.value}))}><option value="">Select country</option>{countries.map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label><button className="small secondary" disabled={busy || !(countryEdits[x.user_id] ?? x.country_code)} onClick={()=>saveCustomerCountry(x.user_id)}>Save country</button></div>{x.account ? <><small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: {x.account.status}</small><div className="admin-activity"><b>Recent transactions</b>{x.recentTransactions?.length ? x.recentTransactions.map(t=><small key={t.id}>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'} · {t.description || t.type || 'Account transaction'} · {t.amount ?? 'Amount unavailable'} {x.account.currency}{t.status ? ` · ${t.status}` : ''}</small>) : <small>No transactions recorded.</small>}</div></> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
       </section>
-      <p className="hint">Customer approval and profile information are shown here. Deposit/payment controls are not enabled in this release.</p>
+      <section className="panel wide"><div className="section-heading"><h2>Deposit and withdrawal requests</h2><span>{adminRequests.filter(item=>item.status==='pending').length} pending review</span></div>
+        {adminRequests.length===0 ? <p>No customer requests yet.</p> : adminRequests.map(item=>{ const owner=customers.find(customer=>customer.user_id===item.user_id); const ownerAccount=owner?.account; return <div className="person" key={item.id}><div><b>{item.request_type.toUpperCase()} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{owner?.full_name || owner?.email || item.user_id} · Account {ownerAccount?.account_number || 'not loaded'}</small><small>Submitted: {new Date(item.created_at).toLocaleString()} · Status: {item.status}</small>{item.customer_note && <small>Customer note: {item.customer_note}</small>}{item.admin_note && <small>Admin note: {item.admin_note}</small>}</div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'approved')}>Approve request</button><button className="small danger" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'rejected')}>Reject</button></div>}</div>; })}
+      </section>
+      <p className="hint">Reviewing a request does not move money or change account balances. Record and verify any actual payment separately.</p>
       {message && <p className="message">{message}</p>}
     </section>}
 
@@ -301,7 +342,7 @@ function App() {
       {profile.approval_status==='approved' && profile.role!=='admin' && <>
         <div className="customer-market"><div><p className="eyebrow">MARKET SNAPSHOT</p><h3>Market movement</h3><p>Illustrative trading line for interface preview only. Not live market data.</p></div><svg viewBox="0 0 520 130" role="img" aria-label="Illustrative market trend line"><polyline points="0,105 45,91 90,98 135,65 180,76 225,48 270,58 315,28 360,43 405,18 450,30 520,8" fill="none" stroke="#c4a05c" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
         <h3>Your account</h3>{account ? <><div className="account"><small>ACCOUNT NUMBER</small><strong>{account.account_number}</strong><small>ACCOUNT CURRENCY</small><strong>{account.currency}</strong><small>ACCOUNT STATUS</small><strong>{account.status || 'Active'}</strong><small>AVAILABLE BALANCE</small><strong>{Number(account.balance).toLocaleString(undefined,{style:'currency',currency:account.currency||'NGN'})}</strong></div>
-          <h3>Recent activity</h3>{transactions.length ? transactions.map(t=><div className="person" key={t.id}><span>{t.description}</span><b>{t.amount} {account.currency}</b></div>) : <p>No transactions yet.</p>}</> : <p>Your account will appear here after activation.</p>}
+          <h3>Deposit or withdrawal request</h3><p className="hint">Submit a request for administrator review. This form does not transfer money or change your balance.</p><form className="request-form" onSubmit={submitAccountRequest}><label>Request type<select value={requestForm.type} onChange={e=>setRequestForm({...requestForm,type:e.target.value})}><option value="deposit">Deposit</option><option value="withdrawal">Withdrawal</option></select></label><label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder="Enter amount"/></label><label>Note (optional)<input maxLength="500" value={requestForm.note} onChange={e=>setRequestForm({...requestForm,note:e.target.value})} placeholder="Add a reference or note"/></label><button disabled={busy || account.status!=='active'}>{busy?'Submitting…':'Submit request'}</button></form><h3>My deposit and withdrawal requests</h3>{accountRequests.length ? accountRequests.map(item=><div className="person" key={item.id}><div><b>{item.request_type.toUpperCase()} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{new Date(item.created_at).toLocaleString()} · {item.status}</small>{item.customer_note && <small>Note: {item.customer_note}</small>}{item.admin_note && <small>Admin response: {item.admin_note}</small>}</div><span className={`status ${item.status}`}>{item.status}</span></div>) : <p>No requests submitted yet.</p>}<h3>Recent activity</h3>{transactions.length ? transactions.map(t=><div className="person" key={t.id}><span>{t.description}</span><b>{t.amount} {account.currency}</b></div>) : <p>No transactions yet.</p>}</> : <p>Your account will appear here after activation.</p>}
       </>}
       {message && <p className="message">{message}</p>}
     </section>}
