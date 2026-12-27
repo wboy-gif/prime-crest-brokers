@@ -294,6 +294,7 @@ button{background:#62b957;color:#06130b}
 .customer-dashboard-head{margin:0 0 10px}
 .balance-card-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 .balance-visibility{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #ffffff55;border-radius:9px;background:#ffffff16;color:#fff;font-size:12px;font-weight:800}
+.balance-visibility svg{display:block;width:19px;height:19px;}
 .balance-visibility:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .request-alert{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:20px;background:#fff4dc;color:#76551b;font-size:12px;font-weight:800}
 :root[data-theme="light"] .balance-visibility{background:#ffffff24;border-color:#ffffff70;color:#fff}
