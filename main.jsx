@@ -555,8 +555,8 @@ function App() {
             <button className={requestForm.type==='withdrawal'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'withdrawal'}))}>Withdrawal</button>
           </div>
           {requestForm.type==='withdrawal' ? <div className="notice withdrawal-support-notice" role="status">
-            <b>Withdrawal Declined</b>
-            <p>Withdrawal requests cannot be processed through this page. Please contact Customer Care in Live Support for assistance and an explanation of the available withdrawal process. Do not send money or share passwords or security codes in chat.</p>
+            <b>IMF Code Verification Required</b>
+            <p>Please contact Customer Care to confirm whether any legitimate verification is required for your withdrawal. Do not pay an unverified fee or share passwords or security codes in chat.</p>
             <button type="button" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth',block:'start'})}>Contact Live Support</button>
           </div> : <form className="request-form" onSubmit={submitAccountRequest}>
             <label>Request type<select value={requestForm.type} onChange={e=>setRequestForm({...requestForm,type:e.target.value})}><option value="deposit">Investment funding</option></select></label>
