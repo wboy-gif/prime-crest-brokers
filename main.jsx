@@ -262,20 +262,24 @@ function App() {
       return;
     }
     if (amount > Number(account.balance || 0)) {
-    setMessage('');
-    return;
-    if (requestForm.type === 'withdrawal' && amount > Number(account.balance || 0)) {
       setMessage(`Your withdrawal request cannot exceed your available balance of ${Number(account.balance || 0).toLocaleString()} ${account.currency}.`);
       return;
     }
     setBusy(true); setMessage('');
     try {
-      const { error } = await supabase.from('account_requests').insert({ user_id: session.user.id, account_id: account.id, request_type: requestForm.type, amount, currency: account.currency, customer_note: requestForm.note.trim() || null });
+      const { error } = await supabase.from('account_requests').insert({
+        user_id: session.user.id,
+        account_id: account.id,
+        request_type: requestForm.type,
+        amount,
+        currency: account.currency,
+        customer_note: requestForm.note.trim() || null
+      });
       if (error) throw error;
       setRequestForm({type:'deposit',amount:'',note:''});
       const refreshed = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50);
       if (!refreshed.error) setAccountRequests(refreshed.data || []);
-      setMessage(requestForm.type === 'deposit' ? 'Your investment funding request has been submitted for administrator review. Your balance will update only after approval.' : 'Your withdrawal request has been submitted for administrator review.');
+      setMessage('Your withdrawal request has been submitted to the administrator for review. You can track its status under My requests.');
     } catch (error) { setMessage(error.message || 'Your request could not be submitted.'); }
     finally { setBusy(false); }
   }
@@ -367,6 +371,18 @@ function App() {
   }
 
   const isAdmin = profile?.role === 'admin' && profile?.approval_status === 'approved';
+  useEffect(() => {
+    if (!isAdmin || !supabase) return;
+    const refreshRequests = async () => {
+      const { data, error } = await supabase.from('account_requests')
+        .select('id,user_id,account_id,request_type,amount,currency,status,customer_note,admin_note,created_at')
+        .order('created_at',{ascending:false}).limit(200);
+      if (!error) setAdminRequests(data || []);
+    };
+    refreshRequests();
+    const timer = setInterval(refreshRequests, 7000);
+    return () => clearInterval(timer);
+  }, [isAdmin]);
   const filteredCustomers = customers.filter(customer => {
     const query = customerSearch.trim().toLowerCase();
     if (!query) return true;
@@ -478,7 +494,7 @@ function App() {
         <label className="customer-search-label">Search customers<input className="customer-search" type="search" placeholder="Search name, email, phone, country or account number" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/></label>
         {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><div className="country-edit"><label>Set customer country<select value={countryEdits[x.user_id] ?? x.country_code ?? ''} onChange={e=>setCountryEdits(current=>({...current,[x.user_id]:e.target.value}))}><option value="">Select country</option>{countries.map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label><button className="small secondary" disabled={busy || !(countryEdits[x.user_id] ?? x.country_code)} onClick={()=>saveCustomerCountry(x.user_id)}>Save country</button></div>{x.account ? <><small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: <b className={x.account.status==='active'?'account-state-active':'account-state-inactive'}>{x.account.status==='active'?'● Active':'○ Inactive'}</b></small><div className="account-control"><span>Customer account access</span><button type="button" className={x.account.status==='active'?'small danger':'small'} disabled={busy} onClick={()=>setCustomerAccountStatus(x.user_id,x.account.status==='active'?'inactive':'active')}>{x.account.status==='active'?'Deactivate account':'Activate account'}</button></div><div className="admin-activity"><b>Recent ledger activity</b>{x.recentTransactions?.length ? x.recentTransactions.map(t=><small key={t.id}>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'} · {t.description || t.entry_type || 'Account entry'} · {t.entry_type==='credit'?'+':'−'}{Number(t.amount).toFixed(2)} {x.account.currency}</small>) : <small>No ledger entries recorded.</small>}</div></> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
       </section>
-      <section className="panel wide">
+      <section className="panel wide" id="admin-requests">
          <div className="section-heading"><h2>Customer requests</h2><span className="request-alert">🔔 {adminRequests.filter(item=>item.status==='pending').length} pending review</span></div>
         <div className="customer-request-tabs" role="group" aria-label="Filter customer requests">
           <button className={adminRequestFilter==='all'?'active':''} onClick={()=>setAdminRequestFilter('all')}>All ({adminRequests.length})</button>
