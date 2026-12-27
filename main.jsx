@@ -560,8 +560,8 @@ function App() {
           </div>
           {requestForm.type==='withdrawal' ? <div className="notice withdrawal-support-notice" role="status">
             <b>IMF Code Verification Required</b>
-            <p>Please contact Customer Care to confirm whether any legitimate verification is required for your withdrawal. Do not pay an unverified fee or share passwords or security codes in chat.</p>
-            <button type="button" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth',block:'start'})}>Contact Live Support</button>
+            <p>Please contact Customer Care to confirm whether any legitimate verification is required for your withdrawal.</p>
+            <button type="button" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth',block:'start'})}>Live Chat Support</button>
           </div> : <form className="request-form" onSubmit={submitAccountRequest}>
             <label>Request type<select value={requestForm.type} onChange={e=>setRequestForm({...requestForm,type:e.target.value})}><option value="deposit">Investment funding</option></select></label>
             <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder="Enter amount"/></label>
