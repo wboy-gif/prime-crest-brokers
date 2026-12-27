@@ -32,6 +32,10 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true });
   } catch (error) {
     console.error('Request review failed:', error);
-    return res.status(500).json({ error: 'The request could not be reviewed. Please try again.' });
+    return res.status(500).json({
+      error: 'Request review failed: ' + (error?.message || 'Unknown server error'),
+      code: error?.code || null,
+      hint: error?.hint || null
+    });
   }
 }
