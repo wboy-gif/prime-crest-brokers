@@ -238,7 +238,7 @@ function App() {
     {session && mode !== 'reset-password' && profile && !isAdmin && <section className="panel">
       <p className="eyebrow">CUSTOMER WORKSPACE</p><div className="customer-welcome"><div><h2>Hello, {profile.full_name || session.user.email}</h2><p>Your market and account overview.</p></div><img src="https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=240&q=80" alt="Professional investment adviser"/></div>
       <p>Application status: <b>{profile.approval_status || 'Loading'}</b></p>
-       {profile.country_code && <p>Registered country: <b>{profile.country_code}</b></p>
+       {profile.country_code && <p>Registered country: <b>{profile.country_code}</b></p>}
       {mode==='admin-login' && <div className="notice">This account does not have approved administrator access. Please use an approved administrator account.</div>}
       {profile.approval_status==='pending' && <div className="notice">Your application is awaiting administrator review. You will be able to access your account after approval.</div>}
       {profile.approval_status==='rejected' && <div className="notice">Your application was not approved. Please contact the platform administrator.</div>}
