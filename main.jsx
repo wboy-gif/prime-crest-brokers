@@ -9,7 +9,9 @@ function App() {
   const [mode, setMode] = useState('home');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [form, setForm] = useState({name:'', phone:'', country:'Nigeria', currency:'NGN', email:'', password:''});
+  const [form, setForm] = useState({name:'', phone:'', country_code:'NG', email:'', password:''});
+  const [countries, setCountries] = useState([]);
+  const [selectedCurrency, setSelectedCurrency] = useState(null);
   const [account, setAccount] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [pending, setPending] = useState([]);
@@ -17,6 +19,8 @@ function App() {
 
   useEffect(() => {
     if (!supabase) return;
+    supabase.from('countries').select('country_code,country_name').eq('is_active', true).order('country_name')
+      .then(({data,error}) => { if (error) setMessage('Could not load country list: ' + error.message); else setCountries(data || []); });
     supabase.auth.getSession().then(({data}) => setSession(data.session));
     const {data:{subscription}} = supabase.auth.onAuthStateChange((event, next) => {
       if (event === 'PASSWORD_RECOVERY') { setMessage('Choose a new password for your account.'); setMode('reset-password'); }
@@ -24,6 +28,19 @@ function App() {
     });
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!supabase || !form.country_code || mode !== 'register') { setSelectedCurrency(null); return; }
+    let cancelled = false;
+    async function loadCountryCurrency() {
+      const mapping = await supabase.from('country_currencies').select('currency_code').eq('country_code', form.country_code).eq('is_default', true).maybeSingle();
+      if (mapping.error || !mapping.data) { if (!cancelled) setSelectedCurrency(null); return; }
+      const currency = await supabase.from('currencies').select('currency_code,currency_name,currency_symbol').eq('currency_code', mapping.data.currency_code).eq('is_active', true).maybeSingle();
+      if (!cancelled) setSelectedCurrency(currency.data || null);
+    }
+    loadCountryCurrency();
+    return () => { cancelled = true; };
+  }, [form.country_code, mode]);
 
   useEffect(() => {
     if (!session || !supabase) {
@@ -74,7 +91,7 @@ function App() {
       } else if (mode === 'register') {
         const {data,error} = await supabase.auth.signUp({
           email:form.email, password:form.password,
-          options:{data:{full_name:form.name, phone:form.phone, country:form.country, currency:form.currency}}
+          options:{data:{full_name:form.name, phone:form.phone, country_code:form.country_code, country:(countries.find(c=>c.country_code===form.country_code)?.country_name || '' )}}
         });
         if (error) throw error;
         setMessage(data.session ? 'Registration successful. Your application is awaiting review.' : 'Registration received. Check your email to confirm your address, then sign in.');
@@ -176,8 +193,8 @@ function App() {
       </form> : <form onSubmit={submitAuth}>
         {mode==='register' && <><label>Full name<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
           <label>Phone number<input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label>
-          <label>Country<select required value={form.country} onChange={e=>{const v=e.target.value;const map={'Nigeria':'NGN','United States':'USD','United Kingdom':'GBP','France':'EUR','Canada':'CAD','Australia':'AUD','South Africa':'ZAR','Ghana':'GHS','Kenya':'KES','India':'INR','Japan':'JPY','Switzerland':'CHF','Singapore':'SGD','United Arab Emirates':'AED','New Zealand':'NZD'};setForm({...form,country:v,currency:map[v]||form.currency})}}><option>Nigeria</option><option>United States</option><option>United Kingdom</option><option>France</option><option>Canada</option><option>Australia</option><option>South Africa</option><option>Ghana</option><option>Kenya</option><option>India</option><option>Japan</option><option>Switzerland</option><option>Singapore</option><option>United Arab Emirates</option><option>New Zealand</option></select></label>
-          <label>Preferred account currency<select required value={form.currency} onChange={e=>setForm({...form,currency:e.target.value})}><option value="NGN">NGN — Nigerian naira</option><option value="USD">USD — US dollar</option><option value="GBP">GBP — Pound sterling</option><option value="EUR">EUR — Euro</option><option value="CAD">CAD — Canadian dollar</option><option value="AUD">AUD — Australian dollar</option><option value="ZAR">ZAR — South African rand</option><option value="GHS">GHS — Ghanaian cedi</option><option value="KES">KES — Kenyan shilling</option><option value="INR">INR — Indian rupee</option><option value="JPY">JPY — Japanese yen</option><option value="CHF">CHF — Swiss franc</option><option value="SGD">SGD — Singapore dollar</option><option value="AED">AED — UAE dirham</option><option value="NZD">NZD — New Zealand dollar</option></select></label></>}
+          <label>Country<select required value={form.country_code} onChange={e=>setForm({...form,country_code:e.target.value})}><option value="">Select your country</option>{countries.map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label>
+          <div className="currency-preview"><span>Automatically assigned account currency</span><strong>{selectedCurrency ? `${selectedCurrency.currency_code} — ${selectedCurrency.currency_name}` : 'Select a country to see its currency'}</strong></div></>}
         <label>Email address<input type="email" required autoComplete="username" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>
         {mode !== 'forgot-password' && <><label>Password<input type="password" minLength="8" required autoComplete={mode==='register'?'new-password':'current-password'} value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label>
         <button disabled={busy}>{busy?'Please wait…':mode==='register'?'Submit application':mode==='admin-login'?'Sign in to admin dashboard':'Log in'}</button></>}
