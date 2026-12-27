@@ -536,11 +536,11 @@ function App() {
       </header>
 
       <div className="customer-balance-card">
-         <div className="balance-card-top"><span>Available account balance</span><div className="balance-card-actions"><button type="button" className="balance-visibility" onClick={()=>setShowBalance(value=>!value)} aria-label={showBalance?'Hide balance':'Show balance'} title={showBalance?'Hide balance':'Show balance'}>{showBalance?'◉':'◎'} <span>{showBalance?'Hide':'Show'}</span></button><span className={`account-live-state ${account?.status==='active'?'is-active':'is-inactive'}`}><i aria-hidden="true"></i>{account?.status==='active'?'Account active':account?.status==='inactive'?'Account inactive':profile.approval_status}</span></div></div>
+         <div className="balance-card-top"><span>Available account balance</span><div className="balance-card-actions"><button type="button" className="balance-visibility" onClick={()=>setShowBalance(value=>!value)} aria-label={showBalance?'Hide balance and currency':'Show balance and currency'} title={showBalance?'Hide balance and currency':'Show balance and currency'}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={showBalance?'M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.8 10.8 0 0112 5c5.2 0 9 5 9 7a9.8 9.8 0 01-2.1 3.1M6.2 6.2C3.9 7.7 3 10 3 12c0 2 3.8 7 9 7 1.2 0 2.3-.3 3.3-.7':'M2.5 12s3.4-7 9.5-7 9.5 7 9.5 7-3.4 7-9.5 7-9.5-7-9.5-7zM12 9a3 3 0 100 6 3 3 0 000-6z'} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button><span className={`account-live-state ${account?.status==='active'?'is-active':'is-inactive'}`}><i aria-hidden="true"></i>{account?.status==='active'?'Account active':account?.status==='inactive'?'Account inactive':profile.approval_status}</span></div></div>
          <strong>{account ? (showBalance ? Number(account.balance || 0).toLocaleString(undefined,{style:'currency',currency:account.currency || 'USD'}) : '••••••••') : 'Account pending'}</strong>
         <div className="balance-card-bottom">
           <div><small>ACCOUNT NUMBER</small><b>{account?.account_number || 'Not created yet'}</b></div>
-          <div><small>CURRENCY</small><b>{account?.currency || '—'}</b></div>
+          <div><small>CURRENCY</small><b>{showBalance ? (account?.currency || '—') : '••••'}</b></div>
         </div>
       </div>
 
@@ -572,7 +572,7 @@ function App() {
           <div className="customer-section-heading"><div><p className="eyebrow">ACCOUNT</p><h2>Accounts overview</h2></div><span className={`status ${account?.status || 'pending'}`}>{account?.status || 'Not created'}</span></div>
           {account ? <div className="customer-account-details">
             <div><small>Account number</small><b>{account.account_number}</b></div>
-            <div><small>Account currency</small><b>{account.currency}</b></div>
+            <div><small>Account currency</small><b>{showBalance ? account.currency : '••••'}</b></div>
              <div><small>Available balance</small><b>{showBalance ? Number(account.balance || 0).toLocaleString(undefined,{style:'currency',currency:account.currency || 'USD'}) : '••••••••'}</b></div>
             <div><small>Account status</small><b className={account.status==='active'?'account-state-active':'account-state-inactive'}>{account.status==='active'?'● Active':'○ Inactive'}</b></div>
           </div> : <p>Your account will appear here after activation.</p>}
