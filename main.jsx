@@ -21,8 +21,6 @@ function App() {
   const [accountRequests, setAccountRequests] = useState([]);
   const [adminRequests, setAdminRequests] = useState([]);
   const [requestForm, setRequestForm] = useState({type:'deposit',amount:'',note:''});
-  const [fundAmounts, setFundAmounts] = useState({});
-  const [fundNotes, setFundNotes] = useState({});
   const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:'',reference:''});
 
   useEffect(() => {
@@ -225,35 +223,6 @@ function App() {
     finally { setBusy(false); }
   }
 
-  async function fundCustomerAccount(userId) {
-    const amount = Number(fundAmounts[userId]);
-    const note = (fundNotes[userId] || '').trim();
-    if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) {
-      setMessage('Enter a valid funding amount greater than zero.');
-      return;
-    }
-    if (!note) {
-      setMessage('Enter a payment reference or verification note before funding this account.');
-      return;
-    }
-    const customer = customers.find(row => row.user_id === userId);
-    const currency = customer?.account?.currency || 'account currency';
-    if (!window.confirm(`Confirm that ${amount.toLocaleString()} ${currency} has already been received and verified for ${customer?.full_name || customer?.email || 'this customer'}? This will increase the real account balance and create a permanent ledger entry.`)) return;
-    setBusy(true); setMessage('');
-    try {
-      const { error } = await supabase.rpc('admin_fund_customer_account', {
-        p_user_id: userId, p_amount: amount, p_note: note || null
-      });
-      if (error) throw error;
-      setFundAmounts(current => ({...current,[userId]:''}));
-      setFundNotes(current => ({...current,[userId]:''}));
-      setMessage('Customer account funded successfully. A ledger transaction was recorded.');
-      await loadDashboard();
-    } catch (error) {
-      setMessage(error.message || 'The customer account could not be funded.');
-    } finally { setBusy(false); }
-  }
-
   async function fundByAccountNumber(e) {
     e.preventDefault();
     const accountNumber = directFunding.accountNumber.trim();
@@ -268,7 +237,7 @@ function App() {
       if (!target) throw new Error('No customer account was found with that account number.');
       if (target.status !== 'active') throw new Error('This customer account is not active.');
       if (!window.confirm(`Confirm ${amount.toLocaleString()} ${target.currency} has already been received and verified for account ${target.account_number}? This will increase the real balance and create a permanent ledger entry.`)) return;
-      const {error} = await supabase.rpc('admin_fund_customer_account', {p_user_id:target.user_id,p_amount:amount,p_note:reference || 'Administrator funding — payment received and verified'});
+      const {error} = await supabase.rpc('admin_fund_customer_account', {p_user_id:target.user_id,p_amount:amount,p_note:'Administrator funding — payment received and verified'});
       if (error) throw error;
       setDirectFunding({accountNumber:'',amount:'',reference:''});
       setMessage(`Account ${target.account_number} funded successfully. The balance and ledger have been updated.`);
@@ -395,17 +364,16 @@ function App() {
         </div>)}
       </section>
       <section className="panel wide"><div className="section-heading"><h2>Fund by account number</h2><span>Administrator only</span></div>
-        <p>Enter the customer’s account number, funding amount and verified payment reference. The account balance and transaction ledger update together after confirmation.</p>
+        <p>Enter the customer’s account number and amount. After you confirm that the payment has actually been received and checked, the customer’s balance and transaction history update together.</p>
         <form className="request-form" onSubmit={fundByAccountNumber}>
           <label>Customer account number<input inputMode="numeric" maxLength="12" required pattern="[0-9]{12}" placeholder="Enter 12-digit account number" value={directFunding.accountNumber} onChange={e=>setDirectFunding(current=>({...current,accountNumber:e.target.value.replace(/\D/g,'').slice(0,12)}))}/></label>
           <label>Funding amount<input type="number" min="0.01" step="0.01" required placeholder="Amount in customer account currency" value={directFunding.amount} onChange={e=>setDirectFunding(current=>({...current,amount:e.target.value}))}/></label>
-          <label>Payment reference or note (optional)<input maxLength="250" placeholder="Optional receipt or internal note" value={directFunding.reference} onChange={e=>setDirectFunding(current=>({...current,reference:e.target.value}))}/></label>
           <button disabled={busy}>{busy?'Processing…':'Fund customer account'}</button>
         </form>
       </section>
       <section className="panel wide"><div className="section-heading"><h2>Customer profiles</h2><span>{filteredCustomers.length} of {customers.length} profiles</span></div>
         <label className="customer-search-label">Search customers<input className="customer-search" type="search" placeholder="Search name, email, phone, country or account number" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/></label>
-        {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><div className="country-edit"><label>Set customer country<select value={countryEdits[x.user_id] ?? x.country_code ?? ''} onChange={e=>setCountryEdits(current=>({...current,[x.user_id]:e.target.value}))}><option value="">Select country</option>{countries.map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label><button className="small secondary" disabled={busy || !(countryEdits[x.user_id] ?? x.country_code)} onClick={()=>saveCustomerCountry(x.user_id)}>Save country</button></div>{x.account ? <><small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: {x.account.status}</small><div className="admin-activity"><b>Recent ledger activity</b>{x.recentTransactions?.length ? x.recentTransactions.map(t=><small key={t.id}>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'} · {t.description || t.entry_type || 'Account entry'} · {t.entry_type==='credit'?'+':'−'}{Number(t.amount).toFixed(2)} {x.account.currency}</small>) : <small>No ledger entries recorded.</small>}</div><div className="admin-fund-box"><b>Fund customer account</b><div className="admin-fund-fields"><input aria-label="Funding amount" type="number" min="0.01" step="0.01" placeholder={`Amount in ${x.account.currency}`} value={fundAmounts[x.user_id] || ''} onChange={e=>setFundAmounts(current=>({...current,[x.user_id]:e.target.value}))}/><input aria-label="Payment verification reference" required maxLength="250" placeholder="Verified payment reference (required)" value={fundNotes[x.user_id] || ''} onChange={e=>setFundNotes(current=>({...current,[x.user_id]:e.target.value}))}/><button className="small" disabled={busy || x.account.status!=='active'} onClick={()=>fundCustomerAccount(x.user_id)}>Fund account</button></div><small>Only fund after payment is received and verified. Add its receipt or verification reference.</small></div></> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
+        {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><div className="country-edit"><label>Set customer country<select value={countryEdits[x.user_id] ?? x.country_code ?? ''} onChange={e=>setCountryEdits(current=>({...current,[x.user_id]:e.target.value}))}><option value="">Select country</option>{countries.map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label><button className="small secondary" disabled={busy || !(countryEdits[x.user_id] ?? x.country_code)} onClick={()=>saveCustomerCountry(x.user_id)}>Save country</button></div>{x.account ? <><small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: {x.account.status}</small><div className="admin-activity"><b>Recent ledger activity</b>{x.recentTransactions?.length ? x.recentTransactions.map(t=><small key={t.id}>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'} · {t.description || t.entry_type || 'Account entry'} · {t.entry_type==='credit'?'+':'−'}{Number(t.amount).toFixed(2)} {x.account.currency}</small>) : <small>No ledger entries recorded.</small>}</div></div></> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
       </section>
       <section className="panel wide"><div className="section-heading"><h2>Deposit and withdrawal requests</h2><span>{adminRequests.filter(item=>item.status==='pending').length} pending review</span></div>
         {adminRequests.length===0 ? <p>No customer requests yet.</p> : adminRequests.map(item=>{ const owner=customers.find(customer=>customer.user_id===item.user_id); const ownerAccount=owner?.account; return <div className="person" key={item.id}><div><b>{item.request_type==='deposit'?'INVESTMENT FUNDING':'WITHDRAWAL'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{owner?.full_name || owner?.email || item.user_id} · Account {ownerAccount?.account_number || 'not loaded'}</small><small>Submitted: {new Date(item.created_at).toLocaleString()} · Status: {item.status}</small>{item.customer_note && <small>Customer note: {item.customer_note}</small>}{item.admin_note && <small>Admin note: {item.admin_note}</small>}</div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'approved')}>Approve request</button><button className="small danger" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'rejected')}>Reject</button></div>}</div>; })}
