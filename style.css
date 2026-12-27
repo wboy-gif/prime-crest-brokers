@@ -13,12 +13,12 @@
 
 
 /* Mobile-first customer finance dashboard */
-.customer-dashboard{max-width:980px;margin:28px auto 50px;padding:0 4px}
-.customer-dashboard-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:10px 0 22px}
+.customer-dashboard{max-width:980px;margin:10px auto 50px;padding:0 4px}
+.customer-dashboard-head{display:flex;align-items:center;justify-content:flex-start;gap:12px;margin:0 0 14px}
 .customer-dashboard-head .eyebrow{color:#1c55c7;margin:0 0 8px}
 .customer-dashboard-head h1{font-size:clamp(30px,5vw,40px);margin:0;color:#101c31}
 .customer-dashboard-head p:last-child{margin:7px 0 0;color:#5f6e83}
-.customer-avatar{width:54px;height:54px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#3984ff,#123fc1);color:white;font-size:25px;box-shadow:0 6px 16px #1b55c333}
+
 .customer-balance-card{padding:25px 27px 22px;border-radius:23px;color:#fff;background:linear-gradient(125deg,#287df3,#0842c6);box-shadow:0 12px 25px #164fc52c}
 .balance-card-top{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#e7efff;font-weight:700}
 .balance-card-top .status{background:#ffffff25;color:white}
