@@ -16,6 +16,7 @@ function App() {
   const [transactions, setTransactions] = useState([]);
   const [pending, setPending] = useState([]);
   const [customers, setCustomers] = useState([]);
+  const [customerSearch, setCustomerSearch] = useState('');
 
   useEffect(() => {
     if (!supabase) return;
@@ -163,6 +164,13 @@ function App() {
   }
 
   const isAdmin = profile?.role === 'admin' && profile?.approval_status === 'approved';
+  const filteredCustomers = customers.filter(customer => {
+    const query = customerSearch.trim().toLowerCase();
+    if (!query) return true;
+    const countryName = countries.find(country => country.country_code === customer.country_code)?.country_name || customer.country_code || '';
+    const searchable = [customer.full_name, customer.email, customer.phone, countryName, customer.account?.account_number, customer.account?.currency, customer.approval_status].filter(Boolean).join(' ').toLowerCase();
+    return searchable.includes(query);
+  });
 
   if (!isSupabaseConfigured) return <main className="shell">
     <header className="top"><div className="brand">PRIME CREST <span>BROKERS</span></div></header>
@@ -237,8 +245,9 @@ function App() {
           <div className="actions"><button className="small" disabled={busy} onClick={()=>approve(x.user_id,'approved')}>Approve</button><button className="small danger" disabled={busy} onClick={()=>approve(x.user_id,'rejected')}>Reject</button></div>
         </div>)}
       </section>
-      <section className="panel wide"><div className="section-heading"><h2>Customer profiles</h2><span>Latest 100 profiles</span></div>
-        {customers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small>{x.account ? <small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: {x.account.status}</small> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
+      <section className="panel wide"><div className="section-heading"><h2>Customer profiles</h2><span>{filteredCustomers.length} of {customers.length} profiles</span></div>
+        <label className="customer-search-label">Search customers<input className="customer-search" type="search" placeholder="Search name, email, phone, country or account number" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/></label>
+        {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small>{x.account ? <small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: {x.account.status}</small> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
       </section>
       <p className="hint">Customer approval and profile information are shown here. Deposit/payment controls are not enabled in this release.</p>
       {message && <p className="message">{message}</p>}
