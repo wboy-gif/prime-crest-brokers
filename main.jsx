@@ -204,6 +204,26 @@ function App() {
     }
   }
 
+  async function setCustomerAccountStatus(userId, nextStatus) {
+    if (!supabase || !isAdmin || !['active','inactive'].includes(nextStatus)) return;
+    const customer = customers.find(item => item.user_id === userId);
+    if (!customer?.account) { setMessage('This customer does not have an account yet.'); return; }
+    const action = nextStatus === 'active' ? 'activate' : 'deactivate';
+    if (!window.confirm(`Are you sure you want to ${action} account ${customer.account.account_number}?`)) return;
+    setBusy(true); setMessage('');
+    try {
+      const { error } = await supabase.rpc('admin_set_customer_account_status', {
+        p_user_id: userId,
+        p_status: nextStatus
+      });
+      if (error) throw error;
+      setMessage(`Account ${customer.account.account_number} is now ${nextStatus}.`);
+      await loadDashboard();
+    } catch (error) {
+      setMessage(error.message || 'The account status could not be changed.');
+    } finally { setBusy(false); }
+  }
+
   async function saveCustomerCountry(userId) {
     const countryCode = countryEdits[userId];
     if (!countryCode || !session?.access_token) { setMessage('Choose a country first.'); return; }
@@ -353,7 +373,7 @@ function App() {
 
   return <main className="shell">
     <header className="top"><div className="brand">PRIME CREST <span>BROKERS</span></div>
-      <div className="actions"><button className="small secondary" onClick={()=>setTheme(current=>current==='dark'?'light':'dark')} aria-label="Switch colour theme">{theme==='dark'?'☀ Light mode':'☾ Dark mode'}</button>{session && <button className="small secondary" onClick={logout}>Sign out</button>}</div>
+      <div className="actions top-utilities">{session && <button className="small secondary" onClick={loadDashboard} disabled={busy} aria-label="Refresh dashboard">↻ Refresh</button>}<button className="small secondary" onClick={()=>setTheme(current=>current==='dark'?'light':'dark')} aria-label="Switch colour theme">{theme==='dark'?'☀ Light':'☾ Dark'}</button>{session && <button className="small secondary" onClick={logout}>Sign out</button>}</div>
     </header>
 
     {!session && mode === 'home' && <>
@@ -409,7 +429,7 @@ function App() {
     {session && mode !== 'reset-password' && busy && !profile && <section className="panel"><p>Loading your secure workspace…</p></section>}
 
     {session && mode !== 'reset-password' && profile && isAdmin && <section className="dashboard">
-      <div className="dashboard-head"><div><p className="eyebrow">ADMINISTRATION</p><h1>Admin dashboard</h1><p>Signed in as {session.user.email}</p></div><button className="secondary" onClick={loadDashboard} disabled={busy}>Refresh</button></div>
+      <div className="dashboard-head"><div><p className="eyebrow">SECURE ADMINISTRATION</p><h1>Admin dashboard</h1><p>Welcome back · {session.user.email}</p></div><span className="admin-secure-label">● Secure session</span></div>
       <div className="stats"><article><small>PENDING APPLICATIONS</small><strong>{pending.length}</strong></article><article><small>REGISTERED PROFILES LOADED</small><strong>{customers.length}</strong></article><article><small>ADMIN ACCESS</small><strong>Approved</strong></article></div>
       <section className="panel wide"><div className="section-heading"><h2>Pending applications</h2><span>{pending.length} awaiting review</span></div>
         {pending.length===0 ? <p>No pending applications.</p> : pending.map(x=><div className="person" key={x.user_id}>
@@ -427,7 +447,7 @@ function App() {
       </section>
       <section className="panel wide"><div className="section-heading"><h2>Customer profiles</h2><span>{filteredCustomers.length} of {customers.length} profiles</span></div>
         <label className="customer-search-label">Search customers<input className="customer-search" type="search" placeholder="Search name, email, phone, country or account number" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/></label>
-        {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><div className="country-edit"><label>Set customer country<select value={countryEdits[x.user_id] ?? x.country_code ?? ''} onChange={e=>setCountryEdits(current=>({...current,[x.user_id]:e.target.value}))}><option value="">Select country</option>{countries.map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label><button className="small secondary" disabled={busy || !(countryEdits[x.user_id] ?? x.country_code)} onClick={()=>saveCustomerCountry(x.user_id)}>Save country</button></div>{x.account ? <><small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: {x.account.status}</small><div className="admin-activity"><b>Recent ledger activity</b>{x.recentTransactions?.length ? x.recentTransactions.map(t=><small key={t.id}>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'} · {t.description || t.entry_type || 'Account entry'} · {t.entry_type==='credit'?'+':'−'}{Number(t.amount).toFixed(2)} {x.account.currency}</small>) : <small>No ledger entries recorded.</small>}</div></> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
+        {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><div className="country-edit"><label>Set customer country<select value={countryEdits[x.user_id] ?? x.country_code ?? ''} onChange={e=>setCountryEdits(current=>({...current,[x.user_id]:e.target.value}))}><option value="">Select country</option>{countries.map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label><button className="small secondary" disabled={busy || !(countryEdits[x.user_id] ?? x.country_code)} onClick={()=>saveCustomerCountry(x.user_id)}>Save country</button></div>{x.account ? <><small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: <b className={x.account.status==='active'?'account-state-active':'account-state-inactive'}>{x.account.status==='active'?'● Active':'○ Inactive'}</b></small><div className="account-control"><span>Customer account access</span><button type="button" className={x.account.status==='active'?'small danger':'small'} disabled={busy} onClick={()=>setCustomerAccountStatus(x.user_id,x.account.status==='active'?'inactive':'active')}>{x.account.status==='active'?'Deactivate account':'Activate account'}</button></div><div className="admin-activity"><b>Recent ledger activity</b>{x.recentTransactions?.length ? x.recentTransactions.map(t=><small key={t.id}>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'} · {t.description || t.entry_type || 'Account entry'} · {t.entry_type==='credit'?'+':'−'}{Number(t.amount).toFixed(2)} {x.account.currency}</small>) : <small>No ledger entries recorded.</small>}</div></> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
       </section>
       <section className="panel wide">
         <div className="section-heading"><h2>Customer requests</h2><span>{adminRequests.filter(item=>item.status==='pending').length} pending review</span></div>
@@ -461,11 +481,11 @@ function App() {
     {session && mode !== 'reset-password' && profile && !isAdmin && <section className="customer-dashboard">
       <header className="customer-dashboard-head">
         <div><p className="eyebrow">PRIME CREST BROKERS</p><h1>Dashboard</h1><p>Welcome back, {profile.full_name || session.user.email}</p></div>
-        <div className="actions"><button className="small secondary" onClick={loadDashboard} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh'}</button><div className="customer-avatar" aria-hidden="true">●</div></div>
+        <div className="customer-avatar" aria-hidden="true">PC</div>
       </header>
 
       <div className="customer-balance-card">
-        <div className="balance-card-top"><span>Available account balance</span><span className={`status ${account?.status || profile.approval_status}`}>{account?.status || profile.approval_status}</span></div>
+        <div className="balance-card-top"><span>Available account balance</span><span className={`account-live-state ${account?.status==='active'?'is-active':'is-inactive'}`}><i aria-hidden="true"></i>{account?.status==='active'?'Account active':account?.status==='inactive'?'Account inactive':profile.approval_status}</span></div>
         <strong>{account ? Number(account.balance || 0).toLocaleString(undefined,{style:'currency',currency:account.currency || 'USD'}) : 'Account pending'}</strong>
         <div className="balance-card-bottom">
           <div><small>ACCOUNT NUMBER</small><b>{account?.account_number || 'Not created yet'}</b></div>
@@ -503,7 +523,7 @@ function App() {
             <div><small>Account number</small><b>{account.account_number}</b></div>
             <div><small>Account currency</small><b>{account.currency}</b></div>
             <div><small>Available balance</small><b>{Number(account.balance || 0).toLocaleString(undefined,{style:'currency',currency:account.currency || 'USD'})}</b></div>
-            <div><small>Account status</small><b>{account.status || 'Active'}</b></div>
+            <div><small>Account status</small><b className={account.status==='active'?'account-state-active':'account-state-inactive'}>{account.status==='active'?'● Active':'○ Inactive'}</b></div>
           </div> : <p>Your account will appear here after activation.</p>}
         </section>
 
