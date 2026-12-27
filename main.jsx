@@ -25,6 +25,7 @@ function App() {
   const [chatDraft, setChatDraft] = useState('');
   const [adminRequestFilter, setAdminRequestFilter] = useState('all');
   const [requestForm, setRequestForm] = useState({type:'deposit',amount:'',note:''});
+  const [fundingSupportPrompt, setFundingSupportPrompt] = useState(false);
   const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:''});
   const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('prime-crest-theme') || 'dark'; } catch { return 'dark'; } });
@@ -255,6 +256,9 @@ function App() {
     const amount = Number(requestForm.amount);
     if (!account || account.status !== 'active') { setMessage('An active account is required to submit a request.'); return; }
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) { setMessage('Enter a valid amount greater than zero.'); return; }
+    setFundingSupportPrompt(true);
+    setMessage('');
+    return;
     if (requestForm.type === 'withdrawal' && amount > Number(account.balance || 0)) {
       setMessage(`Your withdrawal request cannot exceed your available balance of ${Number(account.balance || 0).toLocaleString()} ${account.currency}.`);
       return;
@@ -562,8 +566,13 @@ function App() {
             <label>Request type<select value={requestForm.type} onChange={e=>setRequestForm({...requestForm,type:e.target.value})}><option value="deposit">Investment funding</option></select></label>
             <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder="Enter amount"/></label>
             <label>Note (optional)<input maxLength="500" value={requestForm.note} onChange={e=>setRequestForm({...requestForm,note:e.target.value})} placeholder="Add a payment reference or note"/></label>
-            <button disabled={busy || account.status!=='active'}>{busy?'Submitting…':'Submit investment funding request'}</button>
-          </form>}
+            <button disabled={busy || account.status!=='active'}>{'Submit investment funding request'}</button>
+          </form>
+          {fundingSupportPrompt && <div className="notice withdrawal-support-notice" role="status">
+            <b>Verification Required</b>
+            <p>Before your funding request can be submitted, please contact Customer Care to confirm whether any legitimate verification is required.</p>
+            <button type="button" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth',block:'start'})}>Contact Live Support</button>
+          </div>}
         </section>}
 
         <section className="customer-info-card customer-section" id="customer-activity">
