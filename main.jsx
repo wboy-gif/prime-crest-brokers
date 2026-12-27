@@ -233,7 +233,7 @@ function App() {
       <div className="stats"><article><small>PENDING APPLICATIONS</small><strong>{pending.length}</strong></article><article><small>REGISTERED PROFILES LOADED</small><strong>{customers.length}</strong></article><article><small>ADMIN ACCESS</small><strong>Approved</strong></article></div>
       <section className="panel wide"><div className="section-heading"><h2>Pending applications</h2><span>{pending.length} awaiting review</span></div>
         {pending.length===0 ? <p>No pending applications.</p> : pending.map(x=><div className="person" key={x.user_id}>
-          <div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'}</small><small>Applied: {x.created_at ? new Date(x.created_at).toLocaleDateString() : 'Date unavailable'}</small></div>
+          <div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'}</small><small>Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><small>Applied: {x.created_at ? new Date(x.created_at).toLocaleDateString() : 'Date unavailable'}</small></div>
           <div className="actions"><button className="small" disabled={busy} onClick={()=>approve(x.user_id,'approved')}>Approve</button><button className="small danger" disabled={busy} onClick={()=>approve(x.user_id,'rejected')}>Reject</button></div>
         </div>)}
       </section>
