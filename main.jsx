@@ -25,7 +25,6 @@ function App() {
   const [chatDraft, setChatDraft] = useState('');
   const [adminRequestFilter, setAdminRequestFilter] = useState('all');
   const [requestForm, setRequestForm] = useState({type:'deposit',amount:'',note:''});
-  const [fundingSupportPrompt, setFundingSupportPrompt] = useState(false);
   const [showBalance, setShowBalance] = useState(false);
   const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:''});
   const [menuOpen, setMenuOpen] = useState(false);
@@ -256,15 +255,6 @@ function App() {
     const amount = Number(requestForm.amount);
     if (!account || account.status !== 'active') { setMessage('An active account is required to submit a request.'); return; }
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) { setMessage('Enter a valid amount greater than zero.'); return; }
-    if (requestForm.type === 'deposit') {
-      setFundingSupportPrompt(true);
-      setMessage('');
-      return;
-    }
-    if (amount > Number(account.balance || 0)) {
-      setMessage(`Your withdrawal request cannot exceed your available balance of ${Number(account.balance || 0).toLocaleString()} ${account.currency}.`);
-      return;
-    }
     setBusy(true); setMessage('');
     try {
       const { error } = await supabase.from('account_requests').insert({
@@ -279,7 +269,7 @@ function App() {
       setRequestForm({type:'deposit',amount:'',note:''});
       const refreshed = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50);
       if (!refreshed.error) setAccountRequests(refreshed.data || []);
-      setMessage('Your withdrawal request has been submitted to the administrator for review. You can track its status under My requests.');
+      setMessage(requestForm.type === 'withdrawal' ? 'Your withdrawal request has been submitted to the administrator for review.' : 'Your funding request has been submitted to the administrator for review.');
     } catch (error) { setMessage(error.message || 'Your request could not be submitted.'); }
     finally { setBusy(false); }
   }
@@ -595,15 +585,10 @@ function App() {
             <button className={requestForm.type==='withdrawal'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'withdrawal'}))}>Withdrawal</button>
           </div>
            <form className="request-form" onSubmit={submitAccountRequest}>
-             <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" max={requestForm.type==='withdrawal'?Number(account.balance || 0):1000000000} required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Enter withdrawal amount':'Enter investment amount'}/></label>
+             <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" max={1000000000} required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Enter withdrawal amount':'Enter investment amount'}/></label>
              <label>Note (optional)<input maxLength="500" value={requestForm.note} onChange={e=>setRequestForm({...requestForm,note:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Optional payout details or note':'Add a payment reference or note'}/></label>
              <button disabled={busy || account.status!=='active'}>{busy?'Submitting…':requestForm.type==='withdrawal'?'Submit withdrawal request':'Submit investment funding request'}</button>
            </form>
-          {fundingSupportPrompt && <div className="notice withdrawal-support-notice" role="status">
-            <b>Verification Required</b>
-            <p>Before your funding request can be submitted, please contact Customer Care to confirm whether any legitimate verification is required.</p>
-            <button type="button" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth',block:'start'})}>Contact Live Support</button>
-          </div>}
         </section>}
 
         <section className="customer-info-card customer-section" id="customer-activity">
