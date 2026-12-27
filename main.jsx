@@ -26,6 +26,7 @@ function App() {
   const [adminRequestFilter, setAdminRequestFilter] = useState('all');
   const [requestForm, setRequestForm] = useState({type:'deposit',amount:'',note:''});
   const [fundingSupportPrompt, setFundingSupportPrompt] = useState(false);
+  const [showBalance, setShowBalance] = useState(false);
   const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:''});
   const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('prime-crest-theme') || 'dark'; } catch { return 'dark'; } });
@@ -252,11 +253,15 @@ function App() {
 
   async function submitAccountRequest(e) {
     e.preventDefault();
-    if (requestForm.type === 'withdrawal') { setMessage('Withdrawals are unavailable through this form. Please contact Customer Care through Live Support.'); return; }
     const amount = Number(requestForm.amount);
     if (!account || account.status !== 'active') { setMessage('An active account is required to submit a request.'); return; }
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) { setMessage('Enter a valid amount greater than zero.'); return; }
-    setFundingSupportPrompt(true);
+    if (requestForm.type === 'deposit') {
+      setFundingSupportPrompt(true);
+      setMessage('');
+      return;
+    }
+    if (amount > Number(account.balance || 0)) {
     setMessage('');
     return;
     if (requestForm.type === 'withdrawal' && amount > Number(account.balance || 0)) {
@@ -318,7 +323,7 @@ function App() {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'The request could not be reviewed.');
-      setMessage(status === 'approved' ? 'Request approved. Investment funding is credited automatically. Withdrawal approval does not send an external payout.' : 'Request rejected. No account balance was changed.');
+      setMessage(status === 'approved' ? 'Request approved and processed. The account balance and transaction ledger have been updated. Any external bank payout must still be completed separately.' : 'Request rejected. No account balance was changed.');
       await loadDashboard();
     } catch (error) {
       setMessage(error.message || 'The request could not be reviewed.');
@@ -474,7 +479,7 @@ function App() {
         {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><div className="country-edit"><label>Set customer country<select value={countryEdits[x.user_id] ?? x.country_code ?? ''} onChange={e=>setCountryEdits(current=>({...current,[x.user_id]:e.target.value}))}><option value="">Select country</option>{countries.map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label><button className="small secondary" disabled={busy || !(countryEdits[x.user_id] ?? x.country_code)} onClick={()=>saveCustomerCountry(x.user_id)}>Save country</button></div>{x.account ? <><small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: <b className={x.account.status==='active'?'account-state-active':'account-state-inactive'}>{x.account.status==='active'?'● Active':'○ Inactive'}</b></small><div className="account-control"><span>Customer account access</span><button type="button" className={x.account.status==='active'?'small danger':'small'} disabled={busy} onClick={()=>setCustomerAccountStatus(x.user_id,x.account.status==='active'?'inactive':'active')}>{x.account.status==='active'?'Deactivate account':'Activate account'}</button></div><div className="admin-activity"><b>Recent ledger activity</b>{x.recentTransactions?.length ? x.recentTransactions.map(t=><small key={t.id}>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'} · {t.description || t.entry_type || 'Account entry'} · {t.entry_type==='credit'?'+':'−'}{Number(t.amount).toFixed(2)} {x.account.currency}</small>) : <small>No ledger entries recorded.</small>}</div></> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
       </section>
       <section className="panel wide">
-        <div className="section-heading"><h2>Customer requests</h2><span>{adminRequests.filter(item=>item.status==='pending').length} pending review</span></div>
+         <div className="section-heading"><h2>Customer requests</h2><span className="request-alert">🔔 {adminRequests.filter(item=>item.status==='pending').length} pending review</span></div>
         <div className="customer-request-tabs" role="group" aria-label="Filter customer requests">
           <button className={adminRequestFilter==='all'?'active':''} onClick={()=>setAdminRequestFilter('all')}>All ({adminRequests.length})</button>
           <button className={adminRequestFilter==='withdrawal'?'active':''} onClick={()=>setAdminRequestFilter('withdrawal')}>Withdrawals ({adminRequests.filter(item=>item.request_type==='withdrawal').length})</button>
@@ -498,7 +503,7 @@ function App() {
           </div><form className="support-chat-compose" onSubmit={sendSupportMessage}><input value={chatDraft} onChange={e=>setChatDraft(e.target.value)} maxLength="4000" placeholder="Write a reply to this customer…" required/><button disabled={busy || !chatDraft.trim()}>Send reply</button></form></> : <p>Select a customer conversation. New customer messages will appear here.</p>}
         </div></div>
       </section>
-      <p className="hint">Approving an investment funding request credits the account and records a ledger entry. Withdrawal approval is not an external payout; arrange and confirm the payout separately through support.</p>
+       <p className="hint">Approved deposits are credited to the customer account. Approved withdrawals are deducted from the account ledger; any external bank or payment payout must be completed separately.</p>
       {message && <p className="message">{message}</p>}
     </section>}
 
@@ -508,8 +513,8 @@ function App() {
       </header>
 
       <div className="customer-balance-card">
-        <div className="balance-card-top"><span>Available account balance</span><span className={`account-live-state ${account?.status==='active'?'is-active':'is-inactive'}`}><i aria-hidden="true"></i>{account?.status==='active'?'Account active':account?.status==='inactive'?'Account inactive':profile.approval_status}</span></div>
-        <strong>{account ? Number(account.balance || 0).toLocaleString(undefined,{style:'currency',currency:account.currency || 'USD'}) : 'Account pending'}</strong>
+         <div className="balance-card-top"><span>Available account balance</span><div className="balance-card-actions"><button type="button" className="balance-visibility" onClick={()=>setShowBalance(value=>!value)} aria-label={showBalance?'Hide balance':'Show balance'} title={showBalance?'Hide balance':'Show balance'}>{showBalance?'◉':'◎'} <span>{showBalance?'Hide':'Show'}</span></button><span className={`account-live-state ${account?.status==='active'?'is-active':'is-inactive'}`}><i aria-hidden="true"></i>{account?.status==='active'?'Account active':account?.status==='inactive'?'Account inactive':profile.approval_status}</span></div></div>
+         <strong>{account ? (showBalance ? Number(account.balance || 0).toLocaleString(undefined,{style:'currency',currency:account.currency || 'USD'}) : '••••••••') : 'Account pending'}</strong>
         <div className="balance-card-bottom">
           <div><small>ACCOUNT NUMBER</small><b>{account?.account_number || 'Not created yet'}</b></div>
           <div><small>CURRENCY</small><b>{account?.currency || '—'}</b></div>
@@ -545,28 +550,23 @@ function App() {
           {account ? <div className="customer-account-details">
             <div><small>Account number</small><b>{account.account_number}</b></div>
             <div><small>Account currency</small><b>{account.currency}</b></div>
-            <div><small>Available balance</small><b>{Number(account.balance || 0).toLocaleString(undefined,{style:'currency',currency:account.currency || 'USD'})}</b></div>
+             <div><small>Available balance</small><b>{showBalance ? Number(account.balance || 0).toLocaleString(undefined,{style:'currency',currency:account.currency || 'USD'}) : '••••••••'}</b></div>
             <div><small>Account status</small><b className={account.status==='active'?'account-state-active':'account-state-inactive'}>{account.status==='active'?'● Active':'○ Inactive'}</b></div>
           </div> : <p>Your account will appear here after activation.</p>}
         </section>
 
         {account && <section className="customer-info-card customer-section" id="customer-request-form">
           <div className="customer-section-heading"><div><p className="eyebrow">MOVE MONEY</p><h2>Invest and withdraw</h2></div></div>
-          <p className="customer-disclaimer">Investment funding requests are submitted for administrator review. Withdrawals are not available through this form. If you need help with a withdrawal, contact Customer Care through Live Support.</p>
+           <p className="customer-disclaimer">Submit an investment funding or withdrawal request for administrator review. You can track every request below.</p>
           <div className="customer-request-tabs">
             <button className={requestForm.type==='deposit'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'deposit'}))}>Invest</button>
             <button className={requestForm.type==='withdrawal'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'withdrawal'}))}>Withdrawal</button>
           </div>
-          {requestForm.type==='withdrawal' ? <div className="notice withdrawal-support-notice" role="status">
-            <b>IMF Code Verification Required</b>
-            <p>Please contact Customer Care to confirm whether any legitimate verification is required for your withdrawal.</p>
-            <button type="button" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth',block:'start'})}>Live Chat Support</button>
-          </div> : <form className="request-form" onSubmit={submitAccountRequest}>
-            <label>Request type<select value={requestForm.type} onChange={e=>setRequestForm({...requestForm,type:e.target.value})}><option value="deposit">Investment funding</option></select></label>
-            <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder="Enter amount"/></label>
-            <label>Note (optional)<input maxLength="500" value={requestForm.note} onChange={e=>setRequestForm({...requestForm,note:e.target.value})} placeholder="Add a payment reference or note"/></label>
-            <button disabled={busy || account.status!=='active'}>Submit investment funding request</button>
-          </form>}
+           <form className="request-form" onSubmit={submitAccountRequest}>
+             <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" max={requestForm.type==='withdrawal'?Number(account.balance || 0):1000000000} required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Enter withdrawal amount':'Enter investment amount'}/></label>
+             <label>Note (optional)<input maxLength="500" value={requestForm.note} onChange={e=>setRequestForm({...requestForm,note:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Optional payout details or note':'Add a payment reference or note'}/></label>
+             <button disabled={busy || account.status!=='active'}>{busy?'Submitting…':requestForm.type==='withdrawal'?'Submit withdrawal request':'Submit investment funding request'}</button>
+           </form>
           {fundingSupportPrompt && <div className="notice withdrawal-support-notice" role="status">
             <b>Verification Required</b>
             <p>Before your funding request can be submitted, please contact Customer Care to confirm whether any legitimate verification is required.</p>
