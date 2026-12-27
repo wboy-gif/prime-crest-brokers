@@ -23,6 +23,12 @@ function App() {
   const [adminRequestFilter, setAdminRequestFilter] = useState('all');
   const [requestForm, setRequestForm] = useState({type:'deposit',amount:'',note:''});
   const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:''});
+  const [theme, setTheme] = useState(() => { try { return localStorage.getItem('prime-crest-theme') || 'dark'; } catch { return 'dark'; } });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('prime-crest-theme', theme); } catch {}
+  }, [theme]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -233,7 +239,7 @@ function App() {
       setRequestForm({type:'deposit',amount:'',note:''});
       const refreshed = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50);
       if (!refreshed.error) setAccountRequests(refreshed.data || []);
-      setMessage('Your request has been submitted. No money has been moved.');
+      setMessage(requestForm.type === 'deposit' ? 'Your investment funding request has been submitted for administrator review. Your balance will update only after approval.' : 'Your withdrawal request has been submitted for administrator review.');
     } catch (error) { setMessage(error.message || 'Your request could not be submitted.'); }
     finally { setBusy(false); }
   }
@@ -313,7 +319,7 @@ function App() {
 
   return <main className="shell">
     <header className="top"><div className="brand">PRIME CREST <span>BROKERS</span></div>
-      {session && <button className="small secondary" onClick={logout}>Sign out</button>}
+      <div className="actions"><button className="small secondary" onClick={()=>setTheme(current=>current==='dark'?'light':'dark')} aria-label="Switch colour theme">{theme==='dark'?'☀ Light mode':'☾ Dark mode'}</button>{session && <button className="small secondary" onClick={logout}>Sign out</button>}</div>
     </header>
 
     {!session && mode === 'home' && <>
@@ -418,7 +424,7 @@ function App() {
       </div>
 
       <div className="customer-shortcuts">
-        <button disabled={!account || account.status !== 'active'} onClick={()=>openCustomerRequest('deposit')}>＋<span>Deposit</span></button>
+        <button disabled={!account || account.status !== 'active'} onClick={()=>openCustomerRequest('deposit')}>＋<span>Invest</span></button>
         <button disabled={!account || account.status !== 'active'} onClick={()=>openCustomerRequest('withdrawal')}>↗<span>Withdraw</span></button>
         <button onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}>▣<span>Accounts</span></button>
         <button onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}>↔<span>Activity</span></button>
