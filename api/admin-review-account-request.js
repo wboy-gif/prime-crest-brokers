@@ -36,7 +36,7 @@ export default async function handler(req, res) {
       return res.status(401).json({ error: 'Your session is invalid. Please sign in again.' });
     }
 
-    const { data, error } = await userDb.rpc('admin_review_account_request', {
+    const { data, error } = await userDb.rpc('admin_process_account_request', {
       p_request_id: requestId,
       p_status: status,
       p_admin_note: adminNote.trim() || null
