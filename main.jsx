@@ -222,16 +222,32 @@ function App() {
   }
 
   async function reviewAccountRequest(requestId, status) {
-    if (!session?.access_token) return;
+    if (!supabase) return;
     setBusy(true); setMessage('');
     try {
-      const response = await fetch('/api/admin-review-account-request', { method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`}, body:JSON.stringify({requestId,status}) });
+      // Refresh the login token immediately before the protected server request.
+      const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
+      if (refreshError || !refreshed?.session?.access_token) {
+        throw new Error('Your session has expired. Please sign out and sign in again.');
+      }
+      setSession(refreshed.session);
+      const response = await fetch('/api/admin-review-account-request', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${refreshed.session.access_token}`
+        },
+        body: JSON.stringify({ requestId, status })
+      });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'The request could not be reviewed.');
       setMessage(`Request ${status}. No account balance was changed.`);
       await loadDashboard();
-    } catch (error) { setMessage(error.message || 'The request could not be reviewed.'); }
-    finally { setBusy(false); }
+    } catch (error) {
+      setMessage(error.message || 'The request could not be reviewed.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function logout() {
