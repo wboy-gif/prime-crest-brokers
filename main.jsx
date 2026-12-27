@@ -251,6 +251,7 @@ function App() {
 
   async function submitAccountRequest(e) {
     e.preventDefault();
+    if (requestForm.type === 'withdrawal') { setMessage('Withdrawals are unavailable through this form. Please contact Customer Care through Live Support.'); return; }
     const amount = Number(requestForm.amount);
     if (!account || account.status !== 'active') { setMessage('An active account is required to submit a request.'); return; }
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) { setMessage('Enter a valid amount greater than zero.'); return; }
@@ -548,17 +549,21 @@ function App() {
 
         {account && <section className="customer-info-card customer-section" id="customer-request-form">
           <div className="customer-section-heading"><div><p className="eyebrow">MOVE MONEY</p><h2>Invest and withdraw</h2></div></div>
-          <p className="customer-disclaimer">Submit an investment funding request for administrator review. Once approved, the amount is credited to your account and recorded in your transaction history. Withdrawal requests are reviewed separately; approval does not itself transfer money to your bank.</p>
+          <p className="customer-disclaimer">Investment funding requests are submitted for administrator review. Withdrawals are not available through this form. If you need help with a withdrawal, contact Customer Care through Live Support.</p>
           <div className="customer-request-tabs">
             <button className={requestForm.type==='deposit'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'deposit'}))}>Invest</button>
             <button className={requestForm.type==='withdrawal'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'withdrawal'}))}>Withdrawal</button>
           </div>
-          <form className="request-form" onSubmit={submitAccountRequest}>
-            <label>Request type<select value={requestForm.type} onChange={e=>setRequestForm({...requestForm,type:e.target.value})}><option value="deposit">Investment funding</option><option value="withdrawal">Withdrawal</option></select></label>
+          {requestForm.type==='withdrawal' ? <div className="notice withdrawal-support-notice" role="status">
+            <b>Withdrawal Declined</b>
+            <p>Withdrawal requests cannot be processed through this page. Please contact Customer Care in Live Support for assistance and an explanation of the available withdrawal process. Do not send money or share passwords or security codes in chat.</p>
+            <button type="button" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth',block:'start'})}>Contact Live Support</button>
+          </div> : <form className="request-form" onSubmit={submitAccountRequest}>
+            <label>Request type<select value={requestForm.type} onChange={e=>setRequestForm({...requestForm,type:e.target.value})}><option value="deposit">Investment funding</option></select></label>
             <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder="Enter amount"/></label>
             <label>Note (optional)<input maxLength="500" value={requestForm.note} onChange={e=>setRequestForm({...requestForm,note:e.target.value})} placeholder="Add a payment reference or note"/></label>
-            <button disabled={busy || account.status!=='active'}>{busy?'Submitting…':requestForm.type==='deposit'?'Submit investment funding request':'Submit withdrawal request'}</button>
-          </form>
+            <button disabled={busy || account.status!=='active'}>{busy?'Submitting…':'Submit investment funding request'}</button>
+          </form>}
         </section>}
 
         <section className="customer-info-card customer-section" id="customer-activity">
