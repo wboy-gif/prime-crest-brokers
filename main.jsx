@@ -58,12 +58,21 @@ function App() {
     if (p.error) { setMessage(p.error.message); setBusy(false); return; }
     setProfile(p.data);
     if (p.data?.role === 'admin' && p.data?.approval_status === 'approved') {
-      const [q, c] = await Promise.all([
+      const [q, c, a] = await Promise.all([
         supabase.from('profiles').select('user_id,full_name,email,phone,country_code,approval_status,created_at').eq('approval_status','pending').order('created_at'),
-        supabase.from('profiles').select('user_id,full_name,email,phone,country_code,role,approval_status,created_at').order('created_at',{ascending:false}).limit(100)
+        supabase.from('profiles').select('user_id,full_name,email,phone,country_code,role,approval_status,created_at').order('created_at',{ascending:false}).limit(100),
+        supabase.from('accounts').select('user_id,account_number,currency,balance,status')
       ]);
       if (q.error) setMessage(q.error.message); else setPending(q.data || []);
-      if (c.error) setMessage(c.error.message); else setCustomers(c.data || []);
+      if (c.error) setMessage(c.error.message);
+      else {
+        const accountsByUser = Object.fromEntries((a.data || []).map(row => [row.user_id, row]));
+        setCustomers((c.data || []).map(customer => ({
+          ...customer,
+          account: accountsByUser[customer.user_id] || null
+        })));
+      }
+      if (a.error) setMessage('Customer profiles loaded, but account details could not be read: ' + a.error.message);
     } else if (p.data?.approval_status === 'approved') {
       const a = await supabase.from('accounts').select('*').eq('user_id',uid).maybeSingle();
       if (!a.error) {
@@ -229,7 +238,7 @@ function App() {
         </div>)}
       </section>
       <section className="panel wide"><div className="section-heading"><h2>Customer profiles</h2><span>Latest 100 profiles</span></div>
-        {customers.map(x=><div className="person" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {x.country_code || 'Not selected'}</small></div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
+        {customers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small>{x.account ? <small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: {x.account.status}</small> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
       </section>
       <p className="hint">Customer approval and profile information are shown here. Deposit/payment controls are not enabled in this release.</p>
       {message && <p className="message">{message}</p>}
