@@ -505,7 +505,6 @@ function App() {
     {session && mode !== 'reset-password' && profile && !isAdmin && <section className="customer-dashboard">
       <header className="customer-dashboard-head">
         <div><p className="eyebrow">PRIME CREST BROKERS</p><h1>Dashboard</h1><p>Welcome back, {profile.full_name || session.user.email}</p></div>
-        <div className="customer-avatar" aria-hidden="true">PC</div>
       </header>
 
       <div className="customer-balance-card">
