@@ -59,8 +59,8 @@ function App() {
     setProfile(p.data);
     if (p.data?.role === 'admin' && p.data?.approval_status === 'approved') {
       const [q, c] = await Promise.all([
-        supabase.from('profiles').select('user_id,full_name,email,phone,approval_status,created_at').eq('approval_status','pending').order('created_at'),
-        supabase.from('profiles').select('user_id,full_name,email,phone,role,approval_status,created_at').order('created_at',{ascending:false}).limit(100)
+        supabase.from('profiles').select('user_id,full_name,email,phone,country_code,approval_status,created_at').eq('approval_status','pending').order('created_at'),
+        supabase.from('profiles').select('user_id,full_name,email,phone,country_code,role,approval_status,created_at').order('created_at',{ascending:false}).limit(100)
       ]);
       if (q.error) setMessage(q.error.message); else setPending(q.data || []);
       if (c.error) setMessage(c.error.message); else setCustomers(c.data || []);
@@ -197,7 +197,7 @@ function App() {
           <div className="currency-preview"><span>Automatically assigned account currency</span><strong>{selectedCurrency ? `${selectedCurrency.currency_code} — ${selectedCurrency.currency_name}` : 'Select a country to see its currency'}</strong></div></>}
         <label>Email address<input type="email" required autoComplete="username" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>
         {mode !== 'forgot-password' && <><label>Password<input type="password" minLength="8" required autoComplete={mode==='register'?'new-password':'current-password'} value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label>
-        <button disabled={busy}>{busy?'Please wait…':mode==='register'?'Submit application':mode==='admin-login'?'Sign in to admin dashboard':'Log in'}</button></>}
+        <button disabled={busy || (mode==='register' && (!form.country_code || !selectedCurrency))}>{busy?'Please wait…':mode==='register'?'Submit application':mode==='admin-login'?'Sign in to admin dashboard':'Log in'}</button></>}
       </form>}
       {mode==='login' && <p className="switch" onClick={()=>{setMessage('');setMode('forgot-password')}}>Forgot your password?</p>}
       {mode==='login' && <p className="switch" onClick={()=>setMode('register')}>New here? Open an account</p>}
@@ -229,7 +229,7 @@ function App() {
         </div>)}
       </section>
       <section className="panel wide"><div className="section-heading"><h2>Customer profiles</h2><span>Latest 100 profiles</span></div>
-        {customers.map(x=><div className="person" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'}</small></div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
+        {customers.map(x=><div className="person" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {x.country_code || 'Not selected'}</small></div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
       </section>
       <p className="hint">Customer approval and profile information are shown here. Deposit/payment controls are not enabled in this release.</p>
       {message && <p className="message">{message}</p>}
@@ -238,12 +238,13 @@ function App() {
     {session && mode !== 'reset-password' && profile && !isAdmin && <section className="panel">
       <p className="eyebrow">CUSTOMER WORKSPACE</p><div className="customer-welcome"><div><h2>Hello, {profile.full_name || session.user.email}</h2><p>Your market and account overview.</p></div><img src="https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=240&q=80" alt="Professional investment adviser"/></div>
       <p>Application status: <b>{profile.approval_status || 'Loading'}</b></p>
+       {profile.country_code && <p>Registered country: <b>{profile.country_code}</b></p>
       {mode==='admin-login' && <div className="notice">This account does not have approved administrator access. Please use an approved administrator account.</div>}
       {profile.approval_status==='pending' && <div className="notice">Your application is awaiting administrator review. You will be able to access your account after approval.</div>}
       {profile.approval_status==='rejected' && <div className="notice">Your application was not approved. Please contact the platform administrator.</div>}
       {profile.approval_status==='approved' && profile.role!=='admin' && <>
         <div className="customer-market"><div><p className="eyebrow">MARKET SNAPSHOT</p><h3>Market movement</h3><p>Illustrative trading line for interface preview only. Not live market data.</p></div><svg viewBox="0 0 520 130" role="img" aria-label="Illustrative market trend line"><polyline points="0,105 45,91 90,98 135,65 180,76 225,48 270,58 315,28 360,43 405,18 450,30 520,8" fill="none" stroke="#c4a05c" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
-        <h3>Your account</h3>{account ? <><div className="account"><small>ACCOUNT NUMBER</small><strong>{account.account_number}</strong><small>AVAILABLE BALANCE</small><strong>{Number(account.balance).toLocaleString(undefined,{style:'currency',currency:account.currency||'NGN'})}</strong></div>
+        <h3>Your account</h3>{account ? <><div className="account"><small>ACCOUNT NUMBER</small><strong>{account.account_number}</strong><small>ACCOUNT CURRENCY</small><strong>{account.currency}</strong><small>AVAILABLE BALANCE</small><strong>{Number(account.balance).toLocaleString(undefined,{style:'currency',currency:account.currency||'NGN'})}</strong></div>
           <h3>Recent activity</h3>{transactions.length ? transactions.map(t=><div className="person" key={t.id}><span>{t.description}</span><b>{t.amount} {account.currency}</b></div>) : <p>No transactions yet.</p>}</> : <p>Your account will appear here after activation.</p>}
       </>}
       {message && <p className="message">{message}</p>}
