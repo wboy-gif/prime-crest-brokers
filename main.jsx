@@ -20,6 +20,9 @@ function App() {
   const [countryEdits, setCountryEdits] = useState({});
   const [accountRequests, setAccountRequests] = useState([]);
   const [adminRequests, setAdminRequests] = useState([]);
+  const [supportMessages, setSupportMessages] = useState([]);
+  const [selectedChatUser, setSelectedChatUser] = useState('');
+  const [chatDraft, setChatDraft] = useState('');
   const [adminRequestFilter, setAdminRequestFilter] = useState('all');
   const [requestForm, setRequestForm] = useState({type:'deposit',amount:'',note:''});
   const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:''});
@@ -108,6 +111,7 @@ function App() {
         }));
       }
       if (a.error) setMessage('Customer profiles loaded, but account details could not be read: ' + a.error.message);
+      await loadSupportMessages();
     } else if (p.data?.approval_status === 'approved') {
       const a = await supabase.from('accounts').select('*').eq('user_id',uid).maybeSingle();
       if (a.error) setMessage('Your profile loaded, but account details could not be loaded: ' + a.error.message);
@@ -118,6 +122,7 @@ function App() {
           if (!tx.error) setTransactions(tx.data || []); else setMessage('Account loaded, but transaction history could not be loaded: ' + tx.error.message);
           const requestRows = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',a.data.id).order('created_at',{ascending:false}).limit(50);
           if (!requestRows.error) setAccountRequests(requestRows.data || []); else setMessage('Account loaded, but request history is unavailable: ' + requestRows.error.message);
+          await loadSupportMessages();
         }
       }
     }
@@ -296,6 +301,35 @@ function App() {
     }
   }
 
+  async function loadSupportMessages() {
+    if (!supabase || !session) return;
+    const admin = profile?.role === 'admin' && profile?.approval_status === 'approved';
+    let query = supabase.from('support_messages').select('id,user_id,sender_role,message,created_at').order('created_at',{ascending:true}).limit(500);
+    if (!admin) query = query.eq('user_id', session.user.id);
+    const {data,error} = await query;
+    if (error) { setMessage('Support chat could not be loaded: ' + error.message); return; }
+    const rows = data || []; setSupportMessages(rows);
+    if (admin && !selectedChatUser && rows.length) setSelectedChatUser(rows[0].user_id);
+  }
+
+  async function sendSupportMessage(e) {
+    e.preventDefault(); const body = chatDraft.trim(); if (!body || !session) return;
+    const admin = profile?.role === 'admin' && profile?.approval_status === 'approved';
+    const recipient = admin ? selectedChatUser : session.user.id;
+    if (!recipient) { setMessage('Choose a customer conversation first.'); return; }
+    setBusy(true);
+    try {
+      const {error} = await supabase.from('support_messages').insert({user_id:recipient,sender_role:admin?'admin':'customer',message:body});
+      if (error) throw error; setChatDraft(''); await loadSupportMessages();
+    } catch (error) { setMessage('Message could not be sent: ' + (error.message || 'Please try again.')); }
+    finally { setBusy(false); }
+  }
+
+  useEffect(() => {
+    if (!session || !profile) return;
+    const timer = setInterval(() => { loadSupportMessages(); }, 5000);
+    return () => clearInterval(timer);
+  }, [session, profile, selectedChatUser]);
   async function logout() {
     if (supabase) await supabase.auth.signOut();
     setAccount(null); setTransactions([]); setProfile(null); setMode('home');
@@ -404,6 +438,22 @@ function App() {
         </div>
         {adminRequests.filter(item=>adminRequestFilter==='all' || item.request_type===adminRequestFilter).length===0 ? <p>{adminRequestFilter==='withdrawal'?'No withdrawal applications have been submitted.':adminRequestFilter==='deposit'?'No deposit requests have been submitted.':'No customer requests yet.'}</p> : adminRequests.filter(item=>adminRequestFilter==='all' || item.request_type===adminRequestFilter).map(item=>{ const owner=customers.find(customer=>customer.user_id===item.user_id); const ownerAccount=owner?.account; return <div className="person" key={item.id}><div><b>{item.request_type==='deposit'?'INVESTMENT FUNDING APPLICATION':'WITHDRAWAL APPLICATION'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{owner?.full_name || owner?.email || item.user_id} · Account {ownerAccount?.account_number || 'not loaded'}</small><small>Submitted: {new Date(item.created_at).toLocaleString()} · Status: {item.status}</small>{item.customer_note && <small>Customer note: {item.customer_note}</small>}{item.admin_note && <small>Admin note: {item.admin_note}</small>}</div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'approved')}>Approve request</button><button className="small danger" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'rejected')}>Reject</button></div>}</div>; })}
       </section>
+      <section className="panel wide support-chat-admin">
+        <div className="section-heading"><h2>Live customer support</h2><span>{new Set(supportMessages.map(item=>item.user_id)).size} conversations</span></div>
+        <p>Messages refresh automatically. Select a customer to read and reply.</p>
+        <div className="support-chat-layout"><div className="support-chat-list">
+          {Array.from(new Set(supportMessages.map(item=>item.user_id))).map(userId => {
+            const customer=customers.find(item=>item.user_id===userId);
+            const latest=[...supportMessages].reverse().find(item=>item.user_id===userId);
+            return <button type="button" className={selectedChatUser===userId?'support-chat-person active':'support-chat-person'} key={userId} onClick={()=>setSelectedChatUser(userId)}><b>{customer?.full_name || customer?.email || 'Customer'}</b><small>{latest?.message || 'No messages'}</small></button>;
+          })}
+          {supportMessages.length===0 && <p>No customer messages yet.</p>}
+        </div><div className="support-chat-thread">
+          {selectedChatUser ? <><div className="support-chat-messages">
+            {supportMessages.filter(item=>item.user_id===selectedChatUser).map(item=><div className={item.sender_role==='admin'?'chat-bubble admin':'chat-bubble customer'} key={item.id}><small>{item.sender_role==='admin'?'You · Support':'Customer'} · {new Date(item.created_at).toLocaleString()}</small><p>{item.message}</p></div>)}
+          </div><form className="support-chat-compose" onSubmit={sendSupportMessage}><input value={chatDraft} onChange={e=>setChatDraft(e.target.value)} maxLength="4000" placeholder="Write a reply to this customer…" required/><button disabled={busy || !chatDraft.trim()}>Send reply</button></form></> : <p>Select a customer conversation. New customer messages will appear here.</p>}
+        </div></div>
+      </section>
       <p className="hint">Approving an investment funding request credits the account and records a ledger entry. Withdrawal approval is not an external payout; arrange and confirm the payout separately through support.</p>
       {message && <p className="message">{message}</p>}
     </section>}
@@ -480,6 +530,14 @@ function App() {
         </section>
       </>}
 
+      <section className="customer-info-card customer-section support-chat-customer">
+        <div className="customer-section-heading"><div><p className="eyebrow">HELP & SUPPORT</p><h2>Live chat with support</h2></div><button className="small secondary" type="button" onClick={loadSupportMessages}>Refresh</button></div>
+        <p className="customer-disclaimer">Send a message to the Prime Crest support team. Replies will appear here automatically.</p>
+        <div className="support-chat-messages customer-chat-messages">
+          {supportMessages.map(item=><div className={item.sender_role==='admin'?'chat-bubble admin':'chat-bubble customer'} key={item.id}><small>{item.sender_role==='admin'?'Prime Crest Support':'You'} · {new Date(item.created_at).toLocaleString()}</small><p>{item.message}</p></div>)}
+          {supportMessages.length===0 && <p>No messages yet. Send us a message if you need assistance.</p>}
+        </div><form className="support-chat-compose" onSubmit={sendSupportMessage}><input value={chatDraft} onChange={e=>setChatDraft(e.target.value)} maxLength="4000" placeholder="Type your message…" required/><button disabled={busy || !chatDraft.trim()}>Send</button></form>
+      </section>
       {message && <p className="message">{message}</p>}
     </section>}
 
