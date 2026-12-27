@@ -127,3 +127,12 @@ button{background:#62b957;color:#06130b}
 .customer-request-tabs button.active,.request-form>button{background:#55ad51;color:#07140a}
 .request-form input,.request-form select{background:#071323;border-color:#2a3c55;color:#edf3fb}
 @media(max-width:700px){.shell{padding:0 15px}.top{height:70px}.customer-dashboard{padding:0}.customer-info-card{background:#0b1728}}
+
+
+.admin-fund-box{margin-top:13px;padding:14px;border:1px solid #315044;border-radius:13px;background:#0c211e}
+.admin-fund-box>b{display:block;color:#91d88a;margin-bottom:10px}
+.admin-fund-fields{display:grid;grid-template-columns:minmax(110px,.8fr) minmax(140px,1.2fr) auto;gap:8px;align-items:center}
+.admin-fund-fields input{min-width:0;width:100%;padding:10px 11px;border:1px solid #30465a;border-radius:9px;background:#071323;color:#edf3fb}
+.admin-fund-fields button{white-space:nowrap}
+.admin-fund-box>small{display:block;color:#a5b4c8;margin-top:9px;line-height:1.4}
+@media(max-width:620px){.admin-fund-fields{grid-template-columns:1fr}.admin-fund-fields button{width:100%}}
