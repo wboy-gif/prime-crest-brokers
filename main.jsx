@@ -566,8 +566,8 @@ function App() {
             <label>Request type<select value={requestForm.type} onChange={e=>setRequestForm({...requestForm,type:e.target.value})}><option value="deposit">Investment funding</option></select></label>
             <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder="Enter amount"/></label>
             <label>Note (optional)<input maxLength="500" value={requestForm.note} onChange={e=>setRequestForm({...requestForm,note:e.target.value})} placeholder="Add a payment reference or note"/></label>
-            <button disabled={busy || account.status!=='active'}>{'Submit investment funding request'}</button>
-          </form>
+            <button disabled={busy || account.status!=='active'}>Submit investment funding request</button>
+          </form>}
           {fundingSupportPrompt && <div className="notice withdrawal-support-notice" role="status">
             <b>Verification Required</b>
             <p>Before your funding request can be submitted, please contact Customer Care to confirm whether any legitimate verification is required.</p>
