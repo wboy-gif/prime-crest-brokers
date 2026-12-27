@@ -23,6 +23,7 @@ function App() {
   const [requestForm, setRequestForm] = useState({type:'deposit',amount:'',note:''});
   const [fundAmounts, setFundAmounts] = useState({});
   const [fundNotes, setFundNotes] = useState({});
+  const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:'',reference:''});
 
   useEffect(() => {
     if (!supabase) return;
@@ -252,6 +253,31 @@ function App() {
     } finally { setBusy(false); }
   }
 
+  async function fundByAccountNumber(e) {
+    e.preventDefault();
+    const accountNumber = directFunding.accountNumber.trim();
+    const amount = Number(directFunding.amount);
+    const reference = directFunding.reference.trim();
+    if (!/^\\d{12}$/.test(accountNumber)) { setMessage('Enter the customer’s 12-digit account number.'); return; }
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) { setMessage('Enter a valid funding amount greater than zero.'); return; }
+    if (!reference) { setMessage('Enter a payment verification reference before funding.'); return; }
+    setBusy(true); setMessage('');
+    try {
+      const {data: target, error: lookupError} = await supabase.from('accounts').select('user_id,account_number,currency,status').eq('account_number', accountNumber).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!target) throw new Error('No customer account was found with that account number.');
+      if (target.status !== 'active') throw new Error('This customer account is not active.');
+      if (!window.confirm(`Confirm ${amount.toLocaleString()} ${target.currency} has already been received and verified for account ${target.account_number}? This will increase the real balance and create a permanent ledger entry.`)) return;
+      const {error} = await supabase.rpc('admin_fund_customer_account', {p_user_id:target.user_id,p_amount:amount,p_note:reference});
+      if (error) throw error;
+      setDirectFunding({accountNumber:'',amount:'',reference:''});
+      setMessage(`Account ${target.account_number} funded successfully. The balance and ledger have been updated.`);
+      await loadDashboard();
+    } catch (error) {
+      setMessage(error.message || 'The customer account could not be funded.');
+    } finally { setBusy(false); }
+  }
+
   async function reviewAccountRequest(requestId, status) {
     if (!supabase) return;
     setBusy(true); setMessage('');
@@ -367,6 +393,15 @@ function App() {
           <div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'}</small><small>Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><small>Applied: {x.created_at ? new Date(x.created_at).toLocaleDateString() : 'Date unavailable'}</small></div>
           <div className="actions"><button className="small" disabled={busy} onClick={()=>approve(x.user_id,'approved')}>Approve</button><button className="small danger" disabled={busy} onClick={()=>approve(x.user_id,'rejected')}>Reject</button></div>
         </div>)}
+      </section>
+      <section className="panel wide"><div className="section-heading"><h2>Fund by account number</h2><span>Administrator only</span></div>
+        <p>Enter the customer’s account number, funding amount and verified payment reference. The account balance and transaction ledger update together after confirmation.</p>
+        <form className="request-form" onSubmit={fundByAccountNumber}>
+          <label>Customer account number<input inputMode="numeric" maxLength="12" required pattern="[0-9]{12}" placeholder="Enter 12-digit account number" value={directFunding.accountNumber} onChange={e=>setDirectFunding(current=>({...current,accountNumber:e.target.value.replace(/\\D/g,'').slice(0,12)}))}/></label>
+          <label>Funding amount<input type="number" min="0.01" step="0.01" required placeholder="Amount in customer account currency" value={directFunding.amount} onChange={e=>setDirectFunding(current=>({...current,amount:e.target.value}))}/></label>
+          <label>Verified payment reference<input maxLength="250" required placeholder="Receipt or payment reference" value={directFunding.reference} onChange={e=>setDirectFunding(current=>({...current,reference:e.target.value}))}/></label>
+          <button disabled={busy}>{busy?'Processing…':'Fund customer account'}</button>
+        </form>
       </section>
       <section className="panel wide"><div className="section-heading"><h2>Customer profiles</h2><span>{filteredCustomers.length} of {customers.length} profiles</span></div>
         <label className="customer-search-label">Search customers<input className="customer-search" type="search" placeholder="Search name, email, phone, country or account number" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/></label>
