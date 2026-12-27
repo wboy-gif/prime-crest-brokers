@@ -12,7 +12,7 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Secure request review is not configured.' });
   }
 
-  const token = (req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
+  const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   const { requestId, status, adminNote = '' } = req.body || {};
   if (!token) return res.status(401).json({ error: 'Please sign in again.' });
   if (
