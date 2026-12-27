@@ -227,3 +227,43 @@ button{background:#62b957;color:#06130b}
 :root[data-theme="light"] .account-live-state.is-active{background:#e5f6e9;color:#246b38}
 :root[data-theme="light"] .account-live-state.is-inactive{background:#fae9e9;color:#9b3434}
 @media(max-width:620px){.top{align-items:center;min-height:68px;gap:8px}.brand{font-size:14px}.top-utilities{gap:5px}.top-utilities button{font-size:11px;padding:8px 9px;min-height:36px}.account-control{align-items:flex-start;flex-direction:column}.admin-secure-label{font-size:10px}}
+
+
+/* Banking identity and slide-out navigation */
+.brand-lockup{display:flex;align-items:center;gap:11px;min-width:0}
+.bank-mark{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:12px;color:#8bd27d;background:linear-gradient(145deg,#173d31,#10283a);border:1px solid #315b49}
+.bank-mark svg{width:31px;height:31px}
+.brand{display:flex;flex-direction:column;line-height:1.05;font-size:15px;letter-spacing:.07em;font-weight:900}
+.brand small{font-size:8px;letter-spacing:.2em;color:#a7b8ca;margin-top:5px;font-weight:800}
+.menu-toggle{width:42px;height:42px;flex:0 0 42px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;background:#14243a;border:1px solid #2b4058;border-radius:11px;padding:9px}
+.menu-toggle span{display:block;width:19px;height:2px;border-radius:2px;background:#e8f0f8}
+.drawer-scrim{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.56);border:0;border-radius:0;padding:0}
+.bank-drawer{position:fixed;z-index:81;left:0;top:0;bottom:0;width:min(320px,86vw);padding:22px 17px 18px;background:#091525;border-right:1px solid #263c54;box-shadow:18px 0 55px #0008;display:flex;flex-direction:column;overflow-y:auto;animation:drawer-in .2s ease-out}
+@keyframes drawer-in{from{transform:translateX(-18px);opacity:.6}to{transform:translateX(0);opacity:1}}
+.drawer-heading{display:flex;align-items:center;gap:11px;padding:4px 2px 20px;border-bottom:1px solid #26384e}
+.drawer-heading b,.drawer-heading small{display:block}
+.drawer-heading b{font-size:13px;letter-spacing:.09em;color:#f0f5fc}
+.drawer-heading small{font-size:9px;letter-spacing:.1em;color:#91a4ba;margin-top:5px}
+.drawer-close{margin-left:auto;background:transparent;color:#d9e4f1;font-size:27px;padding:3px 9px;line-height:1}
+.drawer-label{font-size:10px;letter-spacing:.17em;color:#7f94ac;font-weight:900;margin:23px 10px 10px}
+.drawer-link{width:100%;display:flex;align-items:center;gap:13px;text-align:left;padding:13px 12px;margin:3px 0;background:transparent;color:#b9c8d9;border:1px solid transparent;border-radius:10px;font-size:18px}
+.drawer-link span{font-size:13px;font-weight:700;color:#e3ebf5}
+.drawer-link:hover,.drawer-link:focus-visible{background:#142b32;border-color:#315747;color:#8bd27d}
+.drawer-link:hover span,.drawer-link:focus-visible span{color:#fff}
+.drawer-bottom{display:flex;align-items:center;gap:9px;margin-top:auto;padding:18px 8px 3px;border-top:1px solid #26384e;color:#8fa4ba;font-size:11px}
+.drawer-secure-dot{width:8px;height:8px;border-radius:50%;background:#55ca75;box-shadow:0 0 0 4px #55ca7520}
+:root[data-theme="light"] .bank-mark{background:#eaf5ec;border-color:#c9e3ce;color:#287b43}
+:root[data-theme="light"] .brand small{color:#6d7d91}
+:root[data-theme="light"] .menu-toggle{background:#f0f4f8;border-color:#d7e0eb}
+:root[data-theme="light"] .menu-toggle span{background:#20334b}
+:root[data-theme="light"] .bank-drawer{background:#fff;border-color:#dce4ef;box-shadow:18px 0 55px #1a2c4225}
+:root[data-theme="light"] .drawer-heading{border-color:#e5eaf1}
+:root[data-theme="light"] .drawer-heading b{color:#17243a}
+:root[data-theme="light"] .drawer-heading small,:root[data-theme="light"] .drawer-label{color:#718096}
+:root[data-theme="light"] .drawer-close{color:#20334b}
+:root[data-theme="light"] .drawer-link{color:#31517f}
+:root[data-theme="light"] .drawer-link span{color:#1a2b47}
+:root[data-theme="light"] .drawer-link:hover,:root[data-theme="light"] .drawer-link:focus-visible{background:#edf6ef;border-color:#cce4d0;color:#287b43}
+:root[data-theme="light"] .drawer-link:hover span,:root[data-theme="light"] .drawer-link:focus-visible span{color:#174225}
+:root[data-theme="light"] .drawer-bottom{border-color:#e5eaf1;color:#718096}
+@media(max-width:620px){.top{padding:9px 0}.brand-lockup{gap:7px}.bank-mark{width:35px;height:35px;flex-basis:35px}.bank-mark svg{width:26px;height:26px}.brand{font-size:11px}.brand small{font-size:7px}.menu-toggle{width:37px;height:37px;flex-basis:37px}.top-utilities{gap:4px}.top-utilities button{font-size:10px;padding:7px 8px}}
