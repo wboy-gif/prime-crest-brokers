@@ -136,3 +136,43 @@ button{background:#62b957;color:#06130b}
 .admin-fund-fields button{white-space:nowrap}
 .admin-fund-box>small{display:block;color:#a5b4c8;margin-top:9px;line-height:1.4}
 @media(max-width:620px){.admin-fund-fields{grid-template-columns:1fr}.admin-fund-fields button{width:100%}}
+
+/* User-selectable light theme */
+:root[data-theme="light"]{color-scheme:light;background:#f4f6fa;color:#18243a}
+:root[data-theme="light"] body{background:#f4f6fa;color:#18243a}
+:root[data-theme="light"] .top{border-bottom-color:#e1e6ef}
+:root[data-theme="light"] .brand{color:#12233f}
+:root[data-theme="light"] .brand span{color:#287b43}
+:root[data-theme="light"] .hero{background:linear-gradient(120deg,#eaf0f8,#f8fafc);border:1px solid #dce4ef;color:#142640}
+:root[data-theme="light"] .hero-showcase{background:linear-gradient(115deg,rgba(10,24,45,.96),rgba(24,51,80,.90)),url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1600&q=85') center/cover;color:#fff}
+:root[data-theme="light"] .people-feature,:root[data-theme="light"] .cards article,:root[data-theme="light"] .panel,:root[data-theme="light"] .stats article,:root[data-theme="light"] .customer-info-card{background:#fff;border-color:#e2e8f0;color:#18243a}
+:root[data-theme="light"] .people-feature h2,:root[data-theme="light"] .section-heading h2,:root[data-theme="light"] .customer-section-heading h2,:root[data-theme="light"] .customer-dashboard-head h1{color:#17243a}
+:root[data-theme="light"] .people-feature p:not(.eyebrow),:root[data-theme="light"] .cards p,:root[data-theme="light"] .panel p,:root[data-theme="light"] .dashboard-head p:not(.eyebrow),:root[data-theme="light"] .customer-dashboard-head p:last-child,:root[data-theme="light"] .customer-info-card>p,:root[data-theme="light"] .customer-disclaimer{color:#657187}
+:root[data-theme="light"] .panel input,:root[data-theme="light"] .request-form input,:root[data-theme="light"] .request-form select,:root[data-theme="light"] select{background:#fff;border-color:#d8deea;color:#18243a}
+:root[data-theme="light"] .back,:root[data-theme="light"] .switch,:root[data-theme="light"] .text-link{color:#34577f}
+:root[data-theme="light"] .notice{background:#fff8e8;border-color:#f0dfb7;color:#654d20}
+:root[data-theme="light"] .message{background:#edf6ef;color:#245a35!important}
+:root[data-theme="light"] .person,:root[data-theme="light"] .customer-list-row{border-bottom-color:#edf0f5}
+:root[data-theme="light"] .person small,:root[data-theme="light"] .customer-list-row small,:root[data-theme="light"] .hint,:root[data-theme="light"] .section-heading span{color:#758198}
+:root[data-theme="light"] .status{background:#edf1f6;color:#42516a}
+:root[data-theme="light"] .status.approved{background:#e7f5eb;color:#24633a}
+:root[data-theme="light"] .status.pending{background:#fff4dc;color:#77591b}
+:root[data-theme="light"] .status.rejected,:root[data-theme="light"] .status.suspended{background:#fae9e7;color:#8d2e24}
+:root[data-theme="light"] .stats strong{color:#287b43}
+:root[data-theme="light"] .customer-dashboard-head .eyebrow,:root[data-theme="light"] .customer-section-heading .eyebrow{color:#287b43}
+:root[data-theme="light"] .customer-avatar{background:linear-gradient(145deg,#3984ff,#123fc1)}
+:root[data-theme="light"] .customer-balance-card{background:linear-gradient(125deg,#287df3,#0842c6);border:0}
+:root[data-theme="light"] .customer-shortcuts button{background:#fff;border-color:#e8edf5;color:#1553c7;box-shadow:0 5px 15px #1b35500a}
+:root[data-theme="light"] .customer-shortcuts button span{color:#192943}
+:root[data-theme="light"] .customer-card-icon{background:#edf3ff;color:#1553c7}
+:root[data-theme="light"] .customer-metric{color:#174db2}
+:root[data-theme="light"] .customer-account-details>div{background:#f6f8fc}
+:root[data-theme="light"] .customer-account-details small{color:#748197}
+:root[data-theme="light"] .customer-account-details b,:root[data-theme="light"] .customer-list-row b{color:#1a2b47}
+:root[data-theme="light"] .customer-request-tabs button{background:#edf2fb;color:#31517f}
+:root[data-theme="light"] .customer-request-tabs button.active,:root[data-theme="light"] .request-form>button{background:#1553c7;color:#fff}
+:root[data-theme="light"] .request-form input,:root[data-theme="light"] .request-form select{background:#fff;border-color:#d8deea;color:#18243a}
+:root[data-theme="light"] .admin-fund-box{background:#f1f8f2;border-color:#cfe4d2}
+:root[data-theme="light"] .admin-fund-box>b{color:#287b43}
+:root[data-theme="light"] .admin-fund-fields input{background:#fff;border-color:#d8deea;color:#18243a}
+:root[data-theme="light"] footer{color:#7b8798}
