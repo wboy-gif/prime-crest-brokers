@@ -71,3 +71,59 @@
  .customer-account-details{gap:10px}
  .customer-account-details>div{padding:11px}
 }
+
+
+/* Prime Crest Brokers — cohesive dark investment-platform theme */
+:root{color-scheme:dark;background:#050b16;color:#e8eef8}
+body{background:#050b16;color:#e8eef8}
+.shell{max-width:1240px}
+.top{border-bottom-color:#1c2b40}
+.brand{color:#f3f6fb}
+.brand span{color:#78c66a}
+button{background:#62b957;color:#06130b}
+.secondary{background:#17253a;color:#dce7f5;border:1px solid #2c405d}
+.outline-light{border-color:#52657d;color:#e7edf7}
+.hero{background:linear-gradient(120deg,#071426,#0c2131);border:1px solid #1c3348}
+.hero-showcase{background:linear-gradient(115deg,rgba(3,11,23,.98),rgba(8,28,39,.96)),url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1600&q=85') center/cover}
+.hero-showcase .eyebrow,.eyebrow{color:#83ca72}
+.hero-visual{border-color:#244536;background:rgba(3,13,23,.86)}
+.market-chip span{color:#83ca72}
+.hero-visual svg polyline{stroke:#70cf69}
+.hero-visual svg defs linearGradient stop:first-child{stop-color:#5dcf6b}
+.people-feature,.cards article,.panel,.stats article,.customer-info-card{background:#0b1728;border-color:#1d3048;color:#e7edf7}
+.people-feature h2,.section-heading h2,.customer-section-heading h2{color:#f0f5fc}
+.people-feature p:not(.eyebrow),.cards p,.panel p,.dashboard-head p:not(.eyebrow){color:#a5b4c8}
+.people-photo{filter:saturate(.75)}
+.panel{box-shadow:0 18px 45px #0004}
+.panel input,.request-form input,.request-form select,select{background:#071323;border-color:#2a3c55;color:#edf3fb}
+.back,.switch,.text-link{color:#9bcf8d}
+.notice{background:#282314;border-color:#5b4a25;color:#f1d99b}
+.message{background:#102b20;color:#b7edbd!important}
+.person,.customer-list-row{border-bottom-color:#203149}
+.person small,.customer-list-row small,.hint,.section-heading span{color:#a0afc3}
+.status{background:#1a2a40;color:#c8d4e4}
+.status.approved{background:#153322;color:#8ddd9a}
+.status.pending{background:#392f19;color:#f1d17d}
+.status.rejected,.status.suspended{background:#3a2025;color:#f0a2a2}
+.stats strong{color:#83ca72}
+.customer-dashboard{max-width:1060px}
+.customer-dashboard-head h1{color:#f4f7fc}
+.customer-dashboard-head p:last-child{color:#a5b4c8}
+.customer-dashboard-head .eyebrow{color:#83ca72}
+.customer-avatar{background:linear-gradient(145deg,#67c45e,#176b43);box-shadow:0 7px 20px #2d9a4b30}
+.customer-balance-card{background:linear-gradient(125deg,#0b2440,#0b4a3b);border:1px solid #285d50;box-shadow:0 14px 30px #0005}
+.balance-card-top{color:#dcece7}
+.balance-card-bottom{border-top-color:#ffffff30}
+.customer-shortcuts button{background:#0b1728;border-color:#20334b;color:#85d17b;box-shadow:0 8px 20px #0003}
+.customer-shortcuts button span{color:#e6edf7}
+.customer-card-icon{background:#142c32;color:#83d47a}
+.customer-metric{color:#83d47a}
+.customer-info-card>p,.customer-disclaimer{color:#a5b4c8}
+.customer-section-heading .eyebrow{color:#83ca72}
+.customer-account-details>div{background:#101f33}
+.customer-account-details small{color:#a2b2c7}
+.customer-account-details b,.customer-list-row b{color:#e8eef8}
+.customer-request-tabs button{background:#14243a;color:#cbd8e8}
+.customer-request-tabs button.active,.request-form>button{background:#55ad51;color:#07140a}
+.request-form input,.request-form select{background:#071323;border-color:#2a3c55;color:#edf3fb}
+@media(max-width:700px){.shell{padding:0 15px}.top{height:70px}.customer-dashboard{padding:0}.customer-info-card{background:#0b1728}}
