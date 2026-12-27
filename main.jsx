@@ -287,7 +287,7 @@ function App() {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'The request could not be reviewed.');
-      setMessage(`Request ${status}. No account balance was changed.`);
+      setMessage(status === 'approved' ? 'Request approved. Investment funding is credited automatically. Withdrawal approval does not send an external payout.' : 'Request rejected. No account balance was changed.');
       await loadDashboard();
     } catch (error) {
       setMessage(error.message || 'The request could not be reviewed.');
@@ -404,7 +404,7 @@ function App() {
         </div>
         {adminRequests.filter(item=>adminRequestFilter==='all' || item.request_type===adminRequestFilter).length===0 ? <p>{adminRequestFilter==='withdrawal'?'No withdrawal applications have been submitted.':adminRequestFilter==='deposit'?'No deposit requests have been submitted.':'No customer requests yet.'}</p> : adminRequests.filter(item=>adminRequestFilter==='all' || item.request_type===adminRequestFilter).map(item=>{ const owner=customers.find(customer=>customer.user_id===item.user_id); const ownerAccount=owner?.account; return <div className="person" key={item.id}><div><b>{item.request_type==='deposit'?'INVESTMENT FUNDING APPLICATION':'WITHDRAWAL APPLICATION'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{owner?.full_name || owner?.email || item.user_id} · Account {ownerAccount?.account_number || 'not loaded'}</small><small>Submitted: {new Date(item.created_at).toLocaleString()} · Status: {item.status}</small>{item.customer_note && <small>Customer note: {item.customer_note}</small>}{item.admin_note && <small>Admin note: {item.admin_note}</small>}</div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'approved')}>Approve request</button><button className="small danger" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'rejected')}>Reject</button></div>}</div>; })}
       </section>
-      <p className="hint">Reviewing a request does not move money or change account balances. Record and verify any actual payment separately.</p>
+      <p className="hint">Approving an investment funding request credits the account and records a ledger entry. Withdrawal approval is not an external payout; arrange and confirm the payout separately through support.</p>
       {message && <p className="message">{message}</p>}
     </section>}
 
@@ -458,8 +458,8 @@ function App() {
         </section>
 
         {account && <section className="customer-info-card customer-section" id="customer-request-form">
-          <div className="customer-section-heading"><div><p className="eyebrow">MOVE MONEY</p><h2>Deposit and withdrawal</h2></div></div>
-          <p className="customer-disclaimer">Choose the amount you want to invest and submit a funding request. The administrator verifies the payment and records approved funding. A request alone does not add money to your balance.</p>
+          <div className="customer-section-heading"><div><p className="eyebrow">MOVE MONEY</p><h2>Invest and withdraw</h2></div></div>
+          <p className="customer-disclaimer">Submit an investment funding request for administrator review. Once approved, the amount is credited to your account and recorded in your transaction history. Withdrawal requests are reviewed separately; approval does not itself transfer money to your bank.</p>
           <div className="customer-request-tabs">
             <button className={requestForm.type==='deposit'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'deposit'}))}>Invest</button>
             <button className={requestForm.type==='withdrawal'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'withdrawal'}))}>Withdrawal</button>
