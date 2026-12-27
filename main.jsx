@@ -26,6 +26,7 @@ function App() {
   const [adminRequestFilter, setAdminRequestFilter] = useState('all');
   const [requestForm, setRequestForm] = useState({type:'deposit',amount:'',note:''});
   const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:''});
+  const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('prime-crest-theme') || 'dark'; } catch { return 'dark'; } });
 
   useEffect(() => {
@@ -372,9 +373,22 @@ function App() {
     </section><footer>© Prime Crest Brokers · Website platform</footer></main>;
 
   return <main className="shell">
-    <header className="top"><div className="brand">PRIME CREST <span>BROKERS</span></div>
+    <header className="top">
+      <div className="brand-lockup">
+        <button type="button" className="menu-toggle" aria-label="Open navigation menu" aria-expanded={menuOpen} onClick={()=>setMenuOpen(open=>!open)}><span></span><span></span><span></span></button>
+        <div className="bank-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div>
+        <div className="brand">PRIME CREST <span>BROKERS</span><small>ONLINE BANKING</small></div>
+      </div>
       <div className="actions top-utilities">{session && <button className="small secondary" onClick={loadDashboard} disabled={busy} aria-label="Refresh dashboard">↻ Refresh</button>}<button className="small secondary" onClick={()=>setTheme(current=>current==='dark'?'light':'dark')} aria-label="Switch colour theme">{theme==='dark'?'☀ Light':'☾ Dark'}</button>{session && <button className="small secondary" onClick={logout}>Sign out</button>}</div>
     </header>
+    {menuOpen && <><button className="drawer-scrim" aria-label="Close navigation menu" onClick={()=>setMenuOpen(false)}></button><aside className="bank-drawer" aria-label="Main navigation">
+      <div className="drawer-heading"><div className="bank-mark"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div><div><b>PRIME CREST</b><small>BROKERS · ONLINE BANKING</small></div><button className="drawer-close" onClick={()=>setMenuOpen(false)} aria-label="Close menu">×</button></div>
+      <p className="drawer-label">MENU</p>
+      {!session ? <><button className="drawer-link" onClick={()=>{setMode('home');setMenuOpen(false)}}>⌂ <span>Home</span></button><button className="drawer-link" onClick={()=>{setMode('register');setMenuOpen(false)}}>＋ <span>Open an account</span></button><button className="drawer-link" onClick={()=>{setMode('login');setMenuOpen(false)}}>↪ <span>Customer login</span></button><button className="drawer-link" onClick={()=>{setMode('admin-login');setMenuOpen(false)}}>▣ <span>Administrator login</span></button></> :
+      isAdmin ? <><button className="drawer-link" onClick={()=>{document.getElementById('admin-dashboard')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⌂ <span>Dashboard overview</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-applications')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>▤ <span>Applications</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-funding')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>＋ <span>Fund customer</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-customers')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>♙ <span>Customer profiles</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-requests')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⇄ <span>Customer requests</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-support')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>▣ <span>Live support chat</span></button></> :
+      <><button className="drawer-link" onClick={()=>{document.querySelector('.customer-dashboard')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⌂ <span>My dashboard</span></button><button className="drawer-link" onClick={()=>{document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>▣ <span>Accounts overview</span></button><button className="drawer-link" onClick={()=>{document.getElementById('customer-request-form')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>＋ <span>Invest / Withdraw</span></button><button className="drawer-link" onClick={()=>{document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>↔ <span>Account activity</span></button><button className="drawer-link" onClick={()=>{document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>▣ <span>Live support</span></button></>}
+      <div className="drawer-bottom"><span className="drawer-secure-dot"></span> Secure account access</div>
+    </aside></>}
 
     {!session && mode === 'home' && <>
       <section className="hero hero-showcase"><div className="hero-copy"><p className="eyebrow">MARKETS · OPPORTUNITY · CLARITY</p>
@@ -428,16 +442,16 @@ function App() {
 
     {session && mode !== 'reset-password' && busy && !profile && <section className="panel"><p>Loading your secure workspace…</p></section>}
 
-    {session && mode !== 'reset-password' && profile && isAdmin && <section className="dashboard">
+    {session && mode !== 'reset-password' && profile && isAdmin && <section className="dashboard" id="admin-dashboard">
       <div className="dashboard-head"><div><p className="eyebrow">SECURE ADMINISTRATION</p><h1>Admin dashboard</h1><p>Welcome back · {session.user.email}</p></div><span className="admin-secure-label">● Secure session</span></div>
       <div className="stats"><article><small>PENDING APPLICATIONS</small><strong>{pending.length}</strong></article><article><small>REGISTERED PROFILES LOADED</small><strong>{customers.length}</strong></article><article><small>ADMIN ACCESS</small><strong>Approved</strong></article></div>
-      <section className="panel wide"><div className="section-heading"><h2>Pending applications</h2><span>{pending.length} awaiting review</span></div>
+      <section className="panel wide" id="admin-applications"><div className="section-heading"><h2>Pending applications</h2><span>{pending.length} awaiting review</span></div>
         {pending.length===0 ? <p>No pending applications.</p> : pending.map(x=><div className="person" key={x.user_id}>
           <div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'}</small><small>Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><small>Applied: {x.created_at ? new Date(x.created_at).toLocaleDateString() : 'Date unavailable'}</small></div>
           <div className="actions"><button className="small" disabled={busy} onClick={()=>approve(x.user_id,'approved')}>Approve</button><button className="small danger" disabled={busy} onClick={()=>approve(x.user_id,'rejected')}>Reject</button></div>
         </div>)}
       </section>
-      <section className="panel wide"><div className="section-heading"><h2>Fund by account number</h2><span>Administrator only</span></div>
+      <section className="panel wide" id="admin-funding"><div className="section-heading"><h2>Fund by account number</h2><span>Administrator only</span></div>
         <p>Enter the customer’s account number and amount. After you confirm that the payment has actually been received and checked, the customer’s balance and transaction history update together.</p>
         <form className="request-form" onSubmit={fundByAccountNumber}>
           <label>Customer account number<input inputMode="numeric" maxLength="12" required pattern="[0-9]{12}" placeholder="Enter 12-digit account number" value={directFunding.accountNumber} onChange={e=>setDirectFunding(current=>({...current,accountNumber:e.target.value.replace(/\D/g,'').slice(0,12)}))}/></label>
@@ -445,7 +459,7 @@ function App() {
           <button disabled={busy}>{busy?'Processing…':'Fund customer account'}</button>
         </form>
       </section>
-      <section className="panel wide"><div className="section-heading"><h2>Customer profiles</h2><span>{filteredCustomers.length} of {customers.length} profiles</span></div>
+      <section className="panel wide" id="admin-customers"><div className="section-heading"><h2>Customer profiles</h2><span>{filteredCustomers.length} of {customers.length} profiles</span></div>
         <label className="customer-search-label">Search customers<input className="customer-search" type="search" placeholder="Search name, email, phone, country or account number" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/></label>
         {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><div className="country-edit"><label>Set customer country<select value={countryEdits[x.user_id] ?? x.country_code ?? ''} onChange={e=>setCountryEdits(current=>({...current,[x.user_id]:e.target.value}))}><option value="">Select country</option>{countries.map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label><button className="small secondary" disabled={busy || !(countryEdits[x.user_id] ?? x.country_code)} onClick={()=>saveCustomerCountry(x.user_id)}>Save country</button></div>{x.account ? <><small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: <b className={x.account.status==='active'?'account-state-active':'account-state-inactive'}>{x.account.status==='active'?'● Active':'○ Inactive'}</b></small><div className="account-control"><span>Customer account access</span><button type="button" className={x.account.status==='active'?'small danger':'small'} disabled={busy} onClick={()=>setCustomerAccountStatus(x.user_id,x.account.status==='active'?'inactive':'active')}>{x.account.status==='active'?'Deactivate account':'Activate account'}</button></div><div className="admin-activity"><b>Recent ledger activity</b>{x.recentTransactions?.length ? x.recentTransactions.map(t=><small key={t.id}>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'} · {t.description || t.entry_type || 'Account entry'} · {t.entry_type==='credit'?'+':'−'}{Number(t.amount).toFixed(2)} {x.account.currency}</small>) : <small>No ledger entries recorded.</small>}</div></> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
       </section>
@@ -458,7 +472,7 @@ function App() {
         </div>
         {adminRequests.filter(item=>adminRequestFilter==='all' || item.request_type===adminRequestFilter).length===0 ? <p>{adminRequestFilter==='withdrawal'?'No withdrawal applications have been submitted.':adminRequestFilter==='deposit'?'No deposit requests have been submitted.':'No customer requests yet.'}</p> : adminRequests.filter(item=>adminRequestFilter==='all' || item.request_type===adminRequestFilter).map(item=>{ const owner=customers.find(customer=>customer.user_id===item.user_id); const ownerAccount=owner?.account; return <div className="person" key={item.id}><div><b>{item.request_type==='deposit'?'INVESTMENT FUNDING APPLICATION':'WITHDRAWAL APPLICATION'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{owner?.full_name || owner?.email || item.user_id} · Account {ownerAccount?.account_number || 'not loaded'}</small><small>Submitted: {new Date(item.created_at).toLocaleString()} · Status: {item.status}</small>{item.customer_note && <small>Customer note: {item.customer_note}</small>}{item.admin_note && <small>Admin note: {item.admin_note}</small>}</div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'approved')}>Approve request</button><button className="small danger" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'rejected')}>Reject</button></div>}</div>; })}
       </section>
-      <section className="panel wide support-chat-admin">
+      <section className="panel wide support-chat-admin" id="admin-support">
         <div className="section-heading"><h2>Live customer support</h2><span>{new Set(supportMessages.map(item=>item.user_id)).size} conversations</span></div>
         <p>Messages refresh automatically. Select a customer to read and reply.</p>
         <div className="support-chat-layout"><div className="support-chat-list">
@@ -550,7 +564,7 @@ function App() {
         </section>
       </>}
 
-      <section className="customer-info-card customer-section support-chat-customer">
+      <section className="customer-info-card customer-section support-chat-customer" id="customer-support">
         <div className="customer-section-heading"><div><p className="eyebrow">HELP & SUPPORT</p><h2>Live chat with support</h2></div><button className="small secondary" type="button" onClick={loadSupportMessages}>Refresh</button></div>
         <p className="customer-disclaimer">Send a message to the Prime Crest support team. Replies will appear here automatically.</p>
         <div className="support-chat-messages customer-chat-messages">
