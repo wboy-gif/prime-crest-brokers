@@ -591,12 +591,9 @@ function App() {
     {session && mode !== 'reset-password' && profile && !isAdmin && <section className="customer-dashboard">
       <header className="customer-dashboard-head approved-customer-header">
         <div className="approved-brand-row">
-          <div className="approved-brand-mark" aria-hidden="true">♜</div>
-          <div className="approved-brand-name">PRIME CREST<br/>BANKING<small>TRADE WITH CLARITY</small></div>
-          <div className="approved-header-actions">
-            <button type="button" aria-label="Notifications" onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}>♧</button>
-            <button type="button" aria-label="Profile" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'})}>●</button>
-          </div>
+          <div className="approved-brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div>
+          <div className="approved-brand-name">Prime Crest Banking</div>
+          <span className="approved-online-status"><i></i> Online</span>
         </div>
         <div className="approved-greeting"><span>Welcome back</span><h1>Good day, <em>{profile.full_name?.split(' ')[0] || 'Customer'}</em></h1></div>
       </header>
