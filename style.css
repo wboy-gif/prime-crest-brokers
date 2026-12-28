@@ -408,3 +408,6 @@ button{background:#62b957;color:#06130b}
 :root[data-theme="light"] .drawer-tools{border-color:#eee8de}
 :root[data-theme="light"] .floating-support-button{background:linear-gradient(135deg,#e0bd73,#b78b3e);border-color:#b78b3e}
 :root[data-theme="light"] footer{color:#81796b}
+
+:root .customer-balance-card .balance-currency{font-size:.42em;font-weight:700;letter-spacing:.04em;color:#e5c987;vertical-align:middle}
+:root[data-theme="light"] .customer-balance-card .balance-currency{color:#f0d99e}
