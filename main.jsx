@@ -591,6 +591,7 @@ function App() {
     {session && mode !== 'reset-password' && profile && !isAdmin && <section className="customer-dashboard">
       <header className="customer-dashboard-head approved-customer-header">
         <div className="approved-brand-row">
+          <button type="button" className="menu-toggle customer-menu-toggle" aria-label="Open navigation menu" aria-expanded={menuOpen} onClick={()=>setMenuOpen(open=>!open)}><span></span><span></span><span></span></button>
           <div className="approved-brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div>
           <div className="approved-brand-name">Prime Crest Banking</div>
           <span className="approved-online-status"><i></i> Online</span>

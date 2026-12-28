@@ -570,3 +570,11 @@ button{background:#62b957;color:#06130b}
 :root .approved-online-status{display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:6px 9px;border:1px solid #285c39;border-radius:20px;background:#10271a;color:#9be6a8;font:700 11px/1 Arial,sans-serif;white-space:nowrap}
 :root .approved-online-status i{width:7px;height:7px;border-radius:50%;background:#4ed16d;box-shadow:0 0 8px #4ed16d;display:inline-block}
 @media(max-width:520px){:root .approved-brand-row{padding:12px 14px 11px;gap:9px}:root .approved-brand-mark{width:38px;height:38px;flex-basis:38px}:root .approved-brand-name{font-size:15px}:root .approved-online-status{font-size:10px;padding:6px 8px}}
+
+/* Customer dashboard navigation: compact hamburger at the upper-left. */
+:root .approved-brand-row{display:flex;align-items:center;}
+:root .customer-menu-toggle{width:38px;height:38px;flex:0 0 38px;margin-right:2px;border-radius:10px;background:#17150f;border:1px solid #6b552e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px;}
+:root .customer-menu-toggle span{display:block;width:18px;height:2px;border-radius:2px;background:#e7d7b5;}
+:root[data-theme="light"] .customer-menu-toggle{background:#fff;border-color:#e4dccb;}
+:root[data-theme="light"] .customer-menu-toggle span{background:#3c3425;}
+@media(max-width:520px){:root .customer-menu-toggle{width:35px;height:35px;flex-basis:35px;padding:7px;}}
