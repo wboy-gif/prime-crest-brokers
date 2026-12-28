@@ -364,6 +364,49 @@ function App() {
   const isAdmin = profile?.role === 'admin' && profile?.approval_status === 'approved';
   useEffect(() => {
     if (!isAdmin || !supabase) return;
+    let refreshing = false;
+    const refreshAdminCustomers = async () => {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const [profilesResult, accountsResult, pendingResult] = await Promise.all([
+          supabase.from('profiles').select('user_id,full_name,email,phone,country_code,role,approval_status,created_at').order('created_at',{ascending:false}).limit(100),
+          supabase.from('accounts').select('id,user_id,account_number,currency,balance,status'),
+          supabase.from('profiles').select('user_id,full_name,email,phone,country_code,approval_status,created_at').eq('approval_status','pending').order('created_at')
+        ]);
+        if (profilesResult.error) throw profilesResult.error;
+        if (accountsResult.error) throw accountsResult.error;
+        if (pendingResult.error) throw pendingResult.error;
+        const accounts = accountsResult.data || [];
+        const accountsByUser = Object.fromEntries(accounts.map(row => [row.user_id, row]));
+        let transactionsByAccount = {};
+        if (accounts.length) {
+          const ledgerResult = await supabase.from('account_ledger_entries').select('*').in('account_id',accounts.map(row => row.id)).order('created_at',{ascending:false}).limit(200);
+          if (ledgerResult.error) throw ledgerResult.error;
+          transactionsByAccount = (ledgerResult.data || []).reduce((grouped, transaction) => {
+            if (!grouped[transaction.account_id]) grouped[transaction.account_id] = [];
+            if (grouped[transaction.account_id].length < 5) grouped[transaction.account_id].push(transaction);
+            return grouped;
+          }, {});
+        }
+        setCustomers((profilesResult.data || []).map(customer => {
+          const customerAccount = accountsByUser[customer.user_id] || null;
+          return {...customer, account:customerAccount, recentTransactions:customerAccount ? (transactionsByAccount[customerAccount.id] || []) : []};
+        }));
+        setPending(pendingResult.data || []);
+      } catch (error) {
+        setMessage('Admin customer records could not be refreshed: ' + (error.message || 'Please try again.'));
+      } finally {
+        refreshing = false;
+      }
+    };
+    refreshAdminCustomers();
+    const timer = setInterval(refreshAdminCustomers, 15000);
+    return () => clearInterval(timer);
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin || !supabase) return;
     const refreshRequests = async () => {
       const { data, error } = await supabase.from('account_requests')
         .select('id,user_id,account_id,request_type,amount,currency,status,customer_note,admin_note,created_at')
@@ -375,20 +418,41 @@ function App() {
     return () => clearInterval(timer);
   }, [isAdmin]);
   useEffect(() => {
-    if (!session || !profile || isAdmin || profile.approval_status !== 'approved' || !account?.id || !supabase) return;
+    if (!session || !profile || isAdmin || profile.approval_status !== 'approved' || !supabase) return;
+    let refreshing = false;
     const refreshCustomerAccount = async () => {
-      const [accountResult, requestResult, transactionResult] = await Promise.all([
-        supabase.from('accounts').select('*').eq('id',account.id).maybeSingle(),
-        supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50),
-        supabase.from('account_ledger_entries').select('*').eq('account_id',account.id).order('created_at',{ascending:false}).limit(10)
-      ]);
-      if (!accountResult.error && accountResult.data) setAccount(accountResult.data);
-      if (!requestResult.error) setAccountRequests(requestResult.data || []);
-      if (!transactionResult.error) setTransactions(transactionResult.data || []);
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        // Look up by owner, not by the currently cached account ID. This also
+        // detects an account created after the customer first opened the dashboard.
+        const accountResult = await supabase.from('accounts').select('*').eq('user_id',session.user.id).maybeSingle();
+        if (accountResult.error) throw accountResult.error;
+        const currentAccount = accountResult.data || null;
+        setAccount(currentAccount);
+        if (!currentAccount) {
+          setTransactions([]);
+          setAccountRequests([]);
+          return;
+        }
+        const [requestResult, transactionResult] = await Promise.all([
+          supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',currentAccount.id).order('created_at',{ascending:false}).limit(50),
+          supabase.from('account_ledger_entries').select('*').eq('account_id',currentAccount.id).order('created_at',{ascending:false}).limit(10)
+        ]);
+        if (requestResult.error) throw requestResult.error;
+        if (transactionResult.error) throw transactionResult.error;
+        setAccountRequests(requestResult.data || []);
+        setTransactions(transactionResult.data || []);
+      } catch (error) {
+        setMessage('Account information could not be refreshed: ' + (error.message || 'Please try again.'));
+      } finally {
+        refreshing = false;
+      }
     };
+    refreshCustomerAccount();
     const timer = setInterval(refreshCustomerAccount, 5000);
     return () => clearInterval(timer);
-  }, [session, profile, isAdmin, account?.id]);
+  }, [session, profile, isAdmin]);
 
   const filteredCustomers = customers.filter(customer => {
     const query = customerSearch.trim().toLowerCase();
@@ -399,7 +463,7 @@ function App() {
   });
 
   if (!isSupabaseConfigured) return <main className="shell">
-    <header className="top"><div className="brand">PRIME CREST <span>BROKERS</span></div></header>
+    <header className="top"><div className="brand">PRIME CREST <span>BANKING</span></div></header>
     <section className="hero"><p className="eyebrow">TRADE WITH CLARITY</p><h1>A clearer way to approach markets.</h1>
       <p>Explore a modern customer experience for market information, account applications and support.</p>
       <div className="notice"><b>Setup required</b><br/>Add the Supabase project URL and publishable key in Vercel environment variables before registration and login can work.</div>
@@ -508,7 +572,7 @@ function App() {
           <button className={adminRequestFilter==='withdrawal'?'active':''} onClick={()=>setAdminRequestFilter('withdrawal')}>Withdrawals ({adminRequests.filter(item=>item.request_type==='withdrawal').length})</button>
           <button className={adminRequestFilter==='deposit'?'active':''} onClick={()=>setAdminRequestFilter('deposit')}>Deposits ({adminRequests.filter(item=>item.request_type==='deposit').length})</button>
         </div>
-        {adminRequests.filter(item=>adminRequestFilter==='all' || item.request_type===adminRequestFilter).length===0 ? <p>{adminRequestFilter==='withdrawal'?'No withdrawal applications have been submitted.':adminRequestFilter==='deposit'?'No deposit requests have been submitted.':'No customer requests yet.'}</p> : adminRequests.filter(item=>adminRequestFilter==='all' || item.request_type===adminRequestFilter).map(item=>{ const owner=customers.find(customer=>customer.user_id===item.user_id); const ownerAccount=owner?.account; return <div className="person" key={item.id}><div><b>{item.request_type==='deposit'?'INVESTMENT FUNDING APPLICATION':'WITHDRAWAL APPLICATION'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{owner?.full_name || owner?.email || item.user_id} · Account {ownerAccount?.account_number || 'not loaded'}</small><small>Submitted: {new Date(item.created_at).toLocaleString()} · Status: {item.status}</small>{item.customer_note && <small>Customer note: {item.customer_note}</small>}{item.admin_note && <small>Admin note: {item.admin_note}</small>}</div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'approved')}>Approve request</button><button className="small danger" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'rejected')}>Reject</button></div>}</div>; })}
+        {adminRequests.filter(item=>adminRequestFilter==='all' || item.request_type===adminRequestFilter).length===0 ? <p>{adminRequestFilter==='withdrawal'?'No withdrawal applications have been submitted.':adminRequestFilter==='deposit'?'No deposit requests have been submitted.':'No customer requests yet.'}</p> : adminRequests.filter(item=>adminRequestFilter==='all' || item.request_type===adminRequestFilter).map(item=>{ const owner=customers.find(customer=>customer.user_id===item.user_id); const ownerAccount=owner?.account; return <div className="person" key={item.id}><div><b>{item.request_type==='deposit'?'ACCOUNT FUNDING REQUEST':'WITHDRAWAL APPLICATION'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{owner?.full_name || owner?.email || item.user_id} · Account {ownerAccount?.account_number || 'not loaded'}</small><small>Submitted: {new Date(item.created_at).toLocaleString()} · Status: {item.status}</small>{item.customer_note && <small>Customer note: {item.customer_note}</small>}{item.admin_note && <small>Admin note: {item.admin_note}</small>}</div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'approved')}>Approve request</button><button className="small danger" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'rejected')}>Reject</button></div>}</div>; })}
       </section>
       <section className="panel wide support-chat-admin" id="admin-support">
         <div className="section-heading"><h2>Live customer support</h2><span>{new Set(supportMessages.map(item=>item.user_id)).size} conversations</span></div>
@@ -532,24 +596,31 @@ function App() {
 
     {session && mode !== 'reset-password' && profile && !isAdmin && <section className="customer-dashboard">
       <header className="customer-dashboard-head">
-        <div><p className="eyebrow">PRIME CREST BROKERS</p><h1>Dashboard</h1><p>Welcome back, {profile.full_name || session.user.email}</p></div>
+        <div><p className="eyebrow">PRIME CREST BANKING</p><h1>Welcome back</h1><p>{profile.full_name || session.user.email}</p></div>
       </header>
 
       <div className="customer-balance-card">
          <div className="balance-card-top"><span>Available account balance</span><div className="balance-card-actions"><button type="button" className="balance-visibility" onClick={()=>setShowBalance(value=>!value)} aria-pressed={showBalance} aria-label={showBalance?'Hide account balance':'Show account balance'} title={showBalance?'Hide account balance':'Show account balance'}><span aria-hidden="true">👁️</span></button><span className={`account-live-state ${account?.status==='active'?'is-active':'is-inactive'}`}><i aria-hidden="true"></i>{account?.status==='active'?'Account active':account?.status==='inactive'?'Account inactive':profile.approval_status}</span></div></div>
-         <strong>{account ? (showBalance ? Number(account.balance || 0).toLocaleString(undefined,{style:'currency',currency:account.currency || 'USD'}) : '••••••••') : 'Account pending'}</strong>
+         <strong>{account ? <>{showBalance ? Number(account.balance || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) : '••••••••'} <small className="balance-currency">{account.currency}</small></> : 'Account pending'}</strong>
         <div className="balance-card-bottom">
           <div><small>ACCOUNT NUMBER</small><b>{account?.account_number || 'Not created yet'}</b></div>
           <div><small>CURRENCY</small><b>{account?.currency || '—'}</b></div>
         </div>
       </div>
 
-      <div className="customer-shortcuts">
-        <button disabled={!account || account.status !== 'active'} onClick={()=>openCustomerRequest('deposit')}>＋<span>Invest</span></button>
-        <button disabled={!account || account.status !== 'active'} onClick={()=>openCustomerRequest('withdrawal')}>↗<span>Withdraw</span></button>
-        <button onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}>▣<span>Accounts</span></button>
-        <button onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}>↔<span>Activity</span></button>
+      <div className="customer-shortcuts" aria-label="Quick services">
+        <button type="button" onClick={()=>setMessage('Investment applications are being set up separately from account deposits. No money will be moved through this shortcut yet.')}><span className="shortcut-symbol">↗</span><span>Invest</span></button>
+        <button disabled={!account || account.status !== 'active'} onClick={()=>openCustomerRequest('withdrawal')}><span className="shortcut-symbol">⇧</span><span>Withdraw</span></button>
+        <button onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">▣</span><span>Accounts</span></button>
+        <button onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">↔</span><span>History</span></button>
+        <button type="button" onClick={()=>setMessage('Gift Card trading is being prepared and is not yet available. No gift card code or payment details should be submitted here yet.')}><span className="shortcut-symbol">▤</span><span>Gift Card</span></button>
+        <button onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">◌</span><span>Support</span></button>
       </div>
+      <section className="customer-recent-card" aria-label="Recent transactions">
+        <div className="customer-section-heading"><div><p className="eyebrow">ACCOUNT OVERVIEW</p><h2>Recent transactions</h2></div><button type="button" className="small secondary" onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}>View all</button></div>
+        {transactions.length ? transactions.slice(0,3).map(t=><div className="customer-list-row" key={t.id}><div><b>{t.description || t.entry_type || t.type || 'Account transaction'}</b><small>{t.created_at ? new Date(t.created_at).toLocaleDateString() : 'Date unavailable'}</small></div><b>{Number(t.amount || 0).toLocaleString()} {account?.currency || ''}</b></div>) : <p>No completed transactions recorded yet.</p>}
+      </section>
+      <button type="button" className="floating-support-button" aria-label="Open live chat support" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'})}><span aria-hidden="true">▱</span><small>Live chat</small></button>
 
       <div className="customer-overview-grid">
         <article className="customer-info-card">
@@ -573,30 +644,30 @@ function App() {
           {account ? <div className="customer-account-details">
             <div><small>Account number</small><b>{account.account_number}</b></div>
             <div><small>Account currency</small><b>{account.currency}</b></div>
-             <div><small>Available balance</small><b>{showBalance ? Number(account.balance || 0).toLocaleString(undefined,{style:'currency',currency:account.currency || 'USD'}) : '••••••••'}</b></div>
+             <div><small>Available balance</small><b>{showBalance ? Number(account.balance || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) : '••••••••'}</b></div>
             <div><small>Account status</small><b className={account.status==='active'?'account-state-active':'account-state-inactive'}>{account.status==='active'?'● Active':'○ Inactive'}</b></div>
           </div> : <p>Your account will appear here after activation.</p>}
         </section>
 
         {account && <section className="customer-info-card customer-section" id="customer-request-form">
-          <div className="customer-section-heading"><div><p className="eyebrow">MOVE MONEY</p><h2>Invest and withdraw</h2></div></div>
-           <p className="customer-disclaimer">Submit an investment funding or withdrawal request for administrator review. You can track every request below.</p>
+          <div className="customer-section-heading"><div><p className="eyebrow">MOVE MONEY</p><h2>Account funding and withdrawals</h2></div></div>
+           <p className="customer-disclaimer">Submit an account funding or withdrawal request for administrator review. Investment applications will be handled separately and will not automatically debit your account.</p>
           <div className="customer-request-tabs">
-            <button className={requestForm.type==='deposit'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'deposit'}))}>Invest</button>
+            <button className={requestForm.type==='deposit'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'deposit'}))}>Deposit / funding</button>
             <button className={requestForm.type==='withdrawal'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'withdrawal'}))}>Withdrawal</button>
           </div>
            <form className="request-form" onSubmit={submitAccountRequest}>
-             <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" max={1000000000} required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Enter withdrawal amount':'Enter investment amount'}/></label>
+             <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" max={1000000000} required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Enter withdrawal amount':'Enter funding amount'}/></label>
              <label>Note (optional)<input maxLength="500" value={requestForm.note} onChange={e=>setRequestForm({...requestForm,note:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Optional payout details or note':'Add a payment reference or note'}/></label>
-             <button disabled={busy || account.status!=='active'}>{busy?'Submitting…':requestForm.type==='withdrawal'?'Submit withdrawal request':'Submit investment funding request'}</button>
+             <button disabled={busy || account.status!=='active'}>{busy?'Submitting…':requestForm.type==='withdrawal'?'Submit withdrawal request':'Submit funding request'}</button>
            </form>
         </section>}
 
         <section className="customer-info-card customer-section" id="customer-activity">
           <div className="customer-section-heading"><div><p className="eyebrow">HISTORY</p><h2>My requests</h2></div><span>{accountRequests.length} total</span></div>
-          {accountRequests.length ? accountRequests.map(item=><div className="customer-list-row" key={item.id}><div><b>{item.request_type==='deposit'?'INVESTMENT FUNDING':'WITHDRAWAL'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{new Date(item.created_at).toLocaleString()}</small>{item.admin_note && <small>Admin response: {item.admin_note}</small>}</div><span className={`status ${item.status}`}>{item.status}</span></div>) : <p>No deposit or withdrawal requests yet.</p>}
+          {accountRequests.length ? accountRequests.map(item=><div className="customer-list-row" key={item.id}><div><b>{item.request_type==='deposit'?'ACCOUNT FUNDING':'WITHDRAWAL'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{new Date(item.created_at).toLocaleString()}</small>{item.admin_note && <small>Admin response: {item.admin_note}</small>}</div><span className={`status ${item.status}`}>{item.status}</span></div>) : <p>No deposit or withdrawal requests yet.</p>}
           <div className="customer-section-heading customer-activity-heading"><div><p className="eyebrow">TRANSACTIONS</p><h2>Recent activity</h2></div></div>
-          {transactions.length ? transactions.map(t=><div className="customer-list-row" key={t.id}><div><b>{t.description || t.type || 'Account transaction'}</b><small>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'}</small></div><b>{t.amount} {account?.currency}</b></div>) : <p>No completed transactions recorded yet.</p>}
+          {transactions.length ? transactions.map(t=><div className="customer-list-row" key={t.id}><div><b>{t.description || t.entry_type || t.type || 'Account transaction'}</b><small>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'}</small></div><b>{t.amount} {account?.currency}</b></div>) : <p>No completed transactions recorded yet.</p>}
         </section>
       </>}
 
@@ -612,7 +683,7 @@ function App() {
     </section>}
 
     {session && mode !== 'reset-password' && !profile && !busy && <section className="panel"><p>We couldn't load your profile. {message}</p><button onClick={logout}>Sign out</button></section>}
-    <footer>© Prime Crest Brokers · Information and account access platform. No deposits, custody or trading execution are enabled by this release.</footer>
+    <footer>© Prime Crest Banking · Secure digital account access.</footer>
   </main>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
