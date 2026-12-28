@@ -550,3 +550,11 @@ button{background:#62b957;color:#06130b}
  :root .approved-assistance-card small{font-size:10px}
  :root .approved-assistance-card button{padding:10px 11px;font-size:11px}
 }
+
+/* Keep the customer home focused on the approved dashboard; legacy money forms stay out of view for now. */
+:root .customer-dashboard #customer-account-details,
+:root .customer-dashboard #customer-request-form,
+:root .customer-dashboard #customer-activity,
+:root .customer-dashboard .customer-overview-grid{display:none!important}
+:root .customer-dashboard .customer-request-tabs,
+:root .customer-dashboard .request-form{display:none!important}
