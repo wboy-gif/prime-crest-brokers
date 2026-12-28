@@ -537,7 +537,7 @@ function App() {
 
       <div className="customer-balance-card">
          <div className="balance-card-top"><span>Available account balance</span><div className="balance-card-actions"><button type="button" className="balance-visibility" onClick={()=>setShowBalance(value=>!value)} aria-pressed={showBalance} aria-label={showBalance?'Hide account balance':'Show account balance'} title={showBalance?'Hide account balance':'Show account balance'}><span aria-hidden="true">👁️</span></button><span className={`account-live-state ${account?.status==='active'?'is-active':'is-inactive'}`}><i aria-hidden="true"></i>{account?.status==='active'?'Account active':account?.status==='inactive'?'Account inactive':profile.approval_status}</span></div></div>
-         <strong>{account ? (showBalance ? Number(account.balance || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) : '••••••••') : 'Account pending'}</strong>
+         <strong>{account ? <>{showBalance ? Number(account.balance || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) : '••••••••'} <small className="balance-currency">{account.currency}</small></> : 'Account pending'}</strong>
         <div className="balance-card-bottom">
           <div><small>ACCOUNT NUMBER</small><b>{account?.account_number || 'Not created yet'}</b></div>
           <div><small>CURRENCY</small><b>{account?.currency || '—'}</b></div>
@@ -593,7 +593,7 @@ function App() {
             <button className={requestForm.type==='withdrawal'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'withdrawal'}))}>Withdrawal</button>
           </div>
            <form className="request-form" onSubmit={submitAccountRequest}>
-             <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" max={1000000000} required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Enter withdrawal amount':'Enter investment amount'}/></label>
+             <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" max={1000000000} required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Enter withdrawal amount':'Enter funding amount'}/></label>
              <label>Note (optional)<input maxLength="500" value={requestForm.note} onChange={e=>setRequestForm({...requestForm,note:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Optional payout details or note':'Add a payment reference or note'}/></label>
              <button disabled={busy || account.status!=='active'}>{busy?'Submitting…':requestForm.type==='withdrawal'?'Submit withdrawal request':'Submit funding request'}</button>
            </form>
