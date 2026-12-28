@@ -569,15 +569,6 @@ function App() {
         <label className="customer-search-label">Search customers<input className="customer-search" type="search" placeholder="Search name, email, phone, country or account number" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/></label>
         {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><div className="country-edit"><label>Set customer country<select value={countryEdits[x.user_id] ?? x.country_code ?? ''} onChange={e=>setCountryEdits(current=>({...current,[x.user_id]:e.target.value}))}><option value="">Select country</option>{countries.map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label><button className="small secondary" disabled={busy || !(countryEdits[x.user_id] ?? x.country_code)} onClick={()=>saveCustomerCountry(x.user_id)}>Save country</button></div>{x.account ? <><small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: <b className={x.account.status==='active'?'account-state-active':'account-state-inactive'}>{x.account.status==='active'?'● Active':'○ Inactive'}</b></small><div className="account-control"><span>Customer account access</span><button type="button" className={x.account.status==='active'?'small danger':'small'} disabled={busy} onClick={()=>setCustomerAccountStatus(x.user_id,x.account.status==='active'?'inactive':'active')}>{x.account.status==='active'?'Deactivate account':'Activate account'}</button></div><div className="admin-activity"><b>Recent ledger activity</b>{x.recentTransactions?.length ? x.recentTransactions.map(t=><small key={t.id}>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'} · {t.description || t.entry_type || 'Account entry'} · {t.entry_type==='credit'?'+':'−'}{Number(t.amount).toFixed(2)} {x.account.currency}</small>) : <small>No ledger entries recorded.</small>}</div></> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
       </section>
-      <section className="panel wide" id="admin-requests">
-         <div className="section-heading"><h2>Customer requests</h2><span className="request-alert">🔔 {adminRequests.filter(item=>item.status==='pending').length} pending review</span></div>
-        <div className="customer-request-tabs" role="group" aria-label="Filter customer requests">
-          <button className={adminRequestFilter==='all'?'active':''} onClick={()=>setAdminRequestFilter('all')}>All ({adminRequests.length})</button>
-          <button className={adminRequestFilter==='withdrawal'?'active':''} onClick={()=>setAdminRequestFilter('withdrawal')}>Withdrawals ({adminRequests.filter(item=>item.request_type==='withdrawal').length})</button>
-          <button className={adminRequestFilter==='deposit'?'active':''} onClick={()=>setAdminRequestFilter('deposit')}>Deposits ({adminRequests.filter(item=>item.request_type==='deposit').length})</button>
-        </div>
-        {adminRequests.filter(item=>adminRequestFilter==='all' || item.request_type===adminRequestFilter).length===0 ? <p>{adminRequestFilter==='withdrawal'?'No withdrawal applications have been submitted.':adminRequestFilter==='deposit'?'No deposit requests have been submitted.':'No customer requests yet.'}</p> : adminRequests.filter(item=>adminRequestFilter==='all' || item.request_type===adminRequestFilter).map(item=>{ const owner=customers.find(customer=>customer.user_id===item.user_id); const ownerAccount=owner?.account; return <div className="person" key={item.id}><div><b>{item.request_type==='deposit'?'ACCOUNT FUNDING REQUEST':'WITHDRAWAL APPLICATION'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{owner?.full_name || owner?.email || item.user_id} · Account {ownerAccount?.account_number || 'not loaded'}</small><small>Submitted: {new Date(item.created_at).toLocaleString()} · Status: {item.status}</small>{item.customer_note && <small>Customer note: {item.customer_note}</small>}{item.admin_note && <small>Admin note: {item.admin_note}</small>}</div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'approved')}>Approve request</button><button className="small danger" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'rejected')}>Reject</button></div>}</div>; })}
-      </section>
       <section className="panel wide support-chat-admin" id="admin-support">
         <div className="section-heading"><h2>Live customer support</h2><span>{new Set(supportMessages.map(item=>item.user_id)).size} conversations</span></div>
         <p>Messages refresh automatically. Select a customer to read and reply.</p>
@@ -594,7 +585,6 @@ function App() {
           </div><form className="support-chat-compose" onSubmit={sendSupportMessage}><input value={chatDraft} onChange={e=>setChatDraft(e.target.value)} maxLength="4000" placeholder="Write a reply to this customer…" required/><button disabled={busy || !chatDraft.trim()}>Send reply</button></form></> : <p>Select a customer conversation. New customer messages will appear here.</p>}
         </div></div>
       </section>
-       <p className="hint">Approved deposits are credited to the customer account. Approved withdrawals are deducted from the account ledger; any external bank or payment payout must be completed separately.</p>
       {message && <p className="message">{message}</p>}
     </section>}
 
@@ -625,8 +615,6 @@ function App() {
         <div className="approved-section-title"><h2>Quick services</h2><span>›</span></div>
         <div className="customer-shortcuts approved-shortcuts" aria-label="Quick services">
           <button type="button" onClick={()=>setMessage('Transfers between accounts are not enabled yet. Your balance has not been changed.')}><span className="shortcut-symbol">⇄</span><span>Transfer</span></button>
-          <button type="button" disabled={!account || account.status!=='active'} onClick={()=>openCustomerRequest('deposit')}><span className="shortcut-symbol">▣</span><span>Deposit</span></button>
-          <button type="button" disabled={!account || account.status!=='active'} onClick={()=>openCustomerRequest('withdrawal')}><span className="shortcut-symbol">⇧</span><span>Withdraw</span></button>
           <button type="button" onClick={()=>setMessage('Bill payments are not enabled yet. No payment has been made.')}><span className="shortcut-symbol">＄</span><span>Pay Bills</span></button>
           <button type="button" onClick={()=>setMessage('Airtime purchases are not enabled yet. No airtime has been purchased.')}><span className="shortcut-symbol">▯</span><span>Airtime</span></button>
           <button type="button" onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">•••</span><span>More</span></button>
@@ -680,19 +668,7 @@ function App() {
           </div> : <p>Your account will appear here after activation.</p>}
         </section>
 
-        {activeMoneyAction && account && <section className="customer-info-card customer-section customer-money-action" id="customer-request-form">
-          <div className="customer-section-heading"><div><p className="eyebrow">MOVE MONEY</p><h2>{activeMoneyAction==='withdrawal'?'Withdraw funds':'Deposit funds'}</h2></div><button type="button" className="small secondary" onClick={()=>setActiveMoneyAction(null)}>Close ×</button></div>
-           <p className="customer-disclaimer">Your {activeMoneyAction==='withdrawal'?'withdrawal':'deposit'} request will be sent to the administrator for review. Your account balance changes only after an administrator approves the request.</p>
-           <form className="request-form" onSubmit={submitAccountRequest}>
-             <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" max={1000000000} required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Enter withdrawal amount':'Enter funding amount'}/></label>
-             <label>Note (optional)<input maxLength="500" value={requestForm.note} onChange={e=>setRequestForm({...requestForm,note:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Optional payout details or note':'Add a payment reference or note'}/></label>
-             <button disabled={busy || account.status!=='active'}>{busy?'Submitting…':requestForm.type==='withdrawal'?'Submit withdrawal request':'Submit funding request'}</button>
-           </form>
-        </section>}
-
         <section className="customer-info-card customer-section" id="customer-activity">
-          <div className="customer-section-heading"><div><p className="eyebrow">HISTORY</p><h2>My requests</h2></div><span>{accountRequests.length} total</span></div>
-          {accountRequests.length ? accountRequests.map(item=><div className="customer-list-row" key={item.id}><div><b>{item.request_type==='deposit'?'ACCOUNT FUNDING':'WITHDRAWAL'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{new Date(item.created_at).toLocaleString()}</small>{item.admin_note && <small>Admin response: {item.admin_note}</small>}</div><span className={`status ${item.status}`}>{item.status}</span></div>) : <p>No deposit or withdrawal requests yet.</p>}
           <div className="customer-section-heading customer-activity-heading"><div><p className="eyebrow">TRANSACTIONS</p><h2>Recent activity</h2></div></div>
           {transactions.length ? transactions.map(t=><div className="customer-list-row" key={t.id}><div><b>{t.description || t.entry_type || t.type || 'Account transaction'}</b><small>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'}</small></div><b>{t.amount} {account?.currency}</b></div>) : <p>No completed transactions recorded yet.</p>}
         </section>
