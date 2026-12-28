@@ -551,10 +551,13 @@ button{background:#62b957;color:#06130b}
  :root .approved-assistance-card button{padding:10px 11px;font-size:11px}
 }
 
-/* Keep the customer home focused on the approved dashboard; legacy money forms stay out of view for now. */
+/* Keep secondary account sections tucked away; money forms render only after a customer chooses Deposit or Withdraw. */
 :root .customer-dashboard #customer-account-details,
-:root .customer-dashboard #customer-request-form,
 :root .customer-dashboard #customer-activity,
 :root .customer-dashboard .customer-overview-grid{display:none!important}
-:root .customer-dashboard .customer-request-tabs,
-:root .customer-dashboard .request-form{display:none!important}
+:root .customer-money-action{display:block!important;scroll-margin-top:18px}
+:root .customer-money-action .customer-section-heading{align-items:center}
+:root .customer-money-action .request-form{display:grid;gap:14px}
+:root .customer-money-action .request-form label{display:grid;gap:7px;color:#e5dcc8;font-weight:700}
+:root .customer-money-action .request-form input{width:100%;padding:13px;border:1px solid #51452f;border-radius:10px;background:#151519;color:#f4f0e6}
+:root .customer-money-action .request-form>button{padding:13px 18px;border:0;border-radius:10px;font-weight:800}

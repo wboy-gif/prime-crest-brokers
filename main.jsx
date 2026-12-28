@@ -26,6 +26,7 @@ function App() {
   const [chatDraft, setChatDraft] = useState('');
   const [adminRequestFilter, setAdminRequestFilter] = useState('all');
   const [requestForm, setRequestForm] = useState({type:'deposit',amount:'',note:''});
+  const [activeMoneyAction, setActiveMoneyAction] = useState(null);
   const [showBalance, setShowBalance] = useState(true);
   const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:''});
   const [menuOpen, setMenuOpen] = useState(false);
@@ -247,8 +248,10 @@ function App() {
   }
 
   function openCustomerRequest(type) {
-    setRequestForm(current => ({...current, type}));
-    document.getElementById('customer-request-form')?.scrollIntoView({behavior:'smooth', block:'start'});
+    setRequestForm(current => ({...current, type, amount:'', note:''}));
+    setActiveMoneyAction(type);
+    setMessage('');
+    setTimeout(() => document.getElementById('customer-request-form')?.scrollIntoView({behavior:'smooth', block:'start'}), 0);
   }
 
   async function submitAccountRequest(e) {
@@ -268,6 +271,7 @@ function App() {
       });
       if (error) throw error;
       setRequestForm({type:'deposit',amount:'',note:''});
+      setActiveMoneyAction(null);
       const refreshed = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50);
       if (!refreshed.error) setAccountRequests(refreshed.data || []);
       setMessage(requestForm.type === 'withdrawal' ? 'Your withdrawal request has been submitted to the administrator for review.' : 'Your funding request has been submitted to the administrator for review.');
@@ -621,8 +625,8 @@ function App() {
         <div className="approved-section-title"><h2>Quick services</h2><span>›</span></div>
         <div className="customer-shortcuts approved-shortcuts" aria-label="Quick services">
           <button type="button" onClick={()=>setMessage('Transfers between accounts are not enabled yet. Your balance has not been changed.')}><span className="shortcut-symbol">⇄</span><span>Transfer</span></button>
-          <button type="button" disabled={!account || account.status!=='active'} onClick={()=>setMessage('Add Money services are temporarily unavailable while we complete the new customer dashboard.')}><span className="shortcut-symbol">▣</span><span>Add Money</span></button>
-          <button type="button" disabled={!account || account.status!=='active'} onClick={()=>setMessage('Withdrawal services are temporarily unavailable while we complete the new customer dashboard.')}><span className="shortcut-symbol">⇧</span><span>Withdraw</span></button>
+          <button type="button" disabled={!account || account.status!=='active'} onClick={()=>openCustomerRequest('deposit')}><span className="shortcut-symbol">▣</span><span>Deposit</span></button>
+          <button type="button" disabled={!account || account.status!=='active'} onClick={()=>openCustomerRequest('withdrawal')}><span className="shortcut-symbol">⇧</span><span>Withdraw</span></button>
           <button type="button" onClick={()=>setMessage('Bill payments are not enabled yet. No payment has been made.')}><span className="shortcut-symbol">＄</span><span>Pay Bills</span></button>
           <button type="button" onClick={()=>setMessage('Airtime purchases are not enabled yet. No airtime has been purchased.')}><span className="shortcut-symbol">▯</span><span>Airtime</span></button>
           <button type="button" onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">•••</span><span>More</span></button>
@@ -676,13 +680,9 @@ function App() {
           </div> : <p>Your account will appear here after activation.</p>}
         </section>
 
-        {account && <section className="customer-info-card customer-section" id="customer-request-form">
-          <div className="customer-section-heading"><div><p className="eyebrow">MOVE MONEY</p><h2>Account funding and withdrawals</h2></div></div>
-           <p className="customer-disclaimer">Submit an account funding or withdrawal request for administrator review. Investment applications will be handled separately and will not automatically debit your account.</p>
-          <div className="customer-request-tabs">
-            <button className={requestForm.type==='deposit'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'deposit'}))}>Deposit / funding</button>
-            <button className={requestForm.type==='withdrawal'?'active':''} onClick={()=>setRequestForm(current=>({...current,type:'withdrawal'}))}>Withdrawal</button>
-          </div>
+        {activeMoneyAction && account && <section className="customer-info-card customer-section customer-money-action" id="customer-request-form">
+          <div className="customer-section-heading"><div><p className="eyebrow">MOVE MONEY</p><h2>{activeMoneyAction==='withdrawal'?'Withdraw funds':'Deposit funds'}</h2></div><button type="button" className="small secondary" onClick={()=>setActiveMoneyAction(null)}>Close ×</button></div>
+           <p className="customer-disclaimer">Your {activeMoneyAction==='withdrawal'?'withdrawal':'deposit'} request will be sent to the administrator for review. Your account balance changes only after an administrator approves the request.</p>
            <form className="request-form" onSubmit={submitAccountRequest}>
              <label>Amount ({account.currency})<input type="number" min="0.01" step="0.01" max={1000000000} required value={requestForm.amount} onChange={e=>setRequestForm({...requestForm,amount:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Enter withdrawal amount':'Enter funding amount'}/></label>
              <label>Note (optional)<input maxLength="500" value={requestForm.note} onChange={e=>setRequestForm({...requestForm,note:e.target.value})} placeholder={requestForm.type==='withdrawal'?'Optional payout details or note':'Add a payment reference or note'}/></label>
