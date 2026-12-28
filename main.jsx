@@ -30,7 +30,7 @@ function App() {
   const [showBalance, setShowBalance] = useState(true);
   const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:''});
   const [menuOpen, setMenuOpen] = useState(false);
-  const [theme, setTheme] = useState(() => { try { return localStorage.getItem('prime-crest-theme') || 'dark'; } catch { return 'dark'; } });
+  const [theme, setTheme] = useState(() => { try { return localStorage.getItem('prime-crest-theme') || 'light'; } catch { return 'light'; } });
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
