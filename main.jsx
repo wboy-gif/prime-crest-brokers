@@ -364,6 +364,49 @@ function App() {
   const isAdmin = profile?.role === 'admin' && profile?.approval_status === 'approved';
   useEffect(() => {
     if (!isAdmin || !supabase) return;
+    let refreshing = false;
+    const refreshAdminCustomers = async () => {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const [profilesResult, accountsResult, pendingResult] = await Promise.all([
+          supabase.from('profiles').select('user_id,full_name,email,phone,country_code,role,approval_status,created_at').order('created_at',{ascending:false}).limit(100),
+          supabase.from('accounts').select('id,user_id,account_number,currency,balance,status'),
+          supabase.from('profiles').select('user_id,full_name,email,phone,country_code,approval_status,created_at').eq('approval_status','pending').order('created_at')
+        ]);
+        if (profilesResult.error) throw profilesResult.error;
+        if (accountsResult.error) throw accountsResult.error;
+        if (pendingResult.error) throw pendingResult.error;
+        const accounts = accountsResult.data || [];
+        const accountsByUser = Object.fromEntries(accounts.map(row => [row.user_id, row]));
+        let transactionsByAccount = {};
+        if (accounts.length) {
+          const ledgerResult = await supabase.from('account_ledger_entries').select('*').in('account_id',accounts.map(row => row.id)).order('created_at',{ascending:false}).limit(200);
+          if (ledgerResult.error) throw ledgerResult.error;
+          transactionsByAccount = (ledgerResult.data || []).reduce((grouped, transaction) => {
+            if (!grouped[transaction.account_id]) grouped[transaction.account_id] = [];
+            if (grouped[transaction.account_id].length < 5) grouped[transaction.account_id].push(transaction);
+            return grouped;
+          }, {});
+        }
+        setCustomers((profilesResult.data || []).map(customer => {
+          const customerAccount = accountsByUser[customer.user_id] || null;
+          return {...customer, account:customerAccount, recentTransactions:customerAccount ? (transactionsByAccount[customerAccount.id] || []) : []};
+        }));
+        setPending(pendingResult.data || []);
+      } catch (error) {
+        setMessage('Admin customer records could not be refreshed: ' + (error.message || 'Please try again.'));
+      } finally {
+        refreshing = false;
+      }
+    };
+    refreshAdminCustomers();
+    const timer = setInterval(refreshAdminCustomers, 15000);
+    return () => clearInterval(timer);
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin || !supabase) return;
     const refreshRequests = async () => {
       const { data, error } = await supabase.from('account_requests')
         .select('id,user_id,account_id,request_type,amount,currency,status,customer_note,admin_note,created_at')
@@ -375,20 +418,41 @@ function App() {
     return () => clearInterval(timer);
   }, [isAdmin]);
   useEffect(() => {
-    if (!session || !profile || isAdmin || profile.approval_status !== 'approved' || !account?.id || !supabase) return;
+    if (!session || !profile || isAdmin || profile.approval_status !== 'approved' || !supabase) return;
+    let refreshing = false;
     const refreshCustomerAccount = async () => {
-      const [accountResult, requestResult, transactionResult] = await Promise.all([
-        supabase.from('accounts').select('*').eq('id',account.id).maybeSingle(),
-        supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50),
-        supabase.from('account_ledger_entries').select('*').eq('account_id',account.id).order('created_at',{ascending:false}).limit(10)
-      ]);
-      if (!accountResult.error && accountResult.data) setAccount(accountResult.data);
-      if (!requestResult.error) setAccountRequests(requestResult.data || []);
-      if (!transactionResult.error) setTransactions(transactionResult.data || []);
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        // Look up by owner, not by the currently cached account ID. This also
+        // detects an account created after the customer first opened the dashboard.
+        const accountResult = await supabase.from('accounts').select('*').eq('user_id',session.user.id).maybeSingle();
+        if (accountResult.error) throw accountResult.error;
+        const currentAccount = accountResult.data || null;
+        setAccount(currentAccount);
+        if (!currentAccount) {
+          setTransactions([]);
+          setAccountRequests([]);
+          return;
+        }
+        const [requestResult, transactionResult] = await Promise.all([
+          supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',currentAccount.id).order('created_at',{ascending:false}).limit(50),
+          supabase.from('account_ledger_entries').select('*').eq('account_id',currentAccount.id).order('created_at',{ascending:false}).limit(10)
+        ]);
+        if (requestResult.error) throw requestResult.error;
+        if (transactionResult.error) throw transactionResult.error;
+        setAccountRequests(requestResult.data || []);
+        setTransactions(transactionResult.data || []);
+      } catch (error) {
+        setMessage('Account information could not be refreshed: ' + (error.message || 'Please try again.'));
+      } finally {
+        refreshing = false;
+      }
     };
+    refreshCustomerAccount();
     const timer = setInterval(refreshCustomerAccount, 5000);
     return () => clearInterval(timer);
-  }, [session, profile, isAdmin, account?.id]);
+  }, [session, profile, isAdmin]);
 
   const filteredCustomers = customers.filter(customer => {
     const query = customerSearch.trim().toLowerCase();
@@ -554,7 +618,7 @@ function App() {
       </div>
       <section className="customer-recent-card" aria-label="Recent transactions">
         <div className="customer-section-heading"><div><p className="eyebrow">ACCOUNT OVERVIEW</p><h2>Recent transactions</h2></div><button type="button" className="small secondary" onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}>View all</button></div>
-        {transactions.length ? transactions.slice(0,3).map(t=><div className="customer-list-row" key={t.id}><div><b>{t.description || t.type || 'Account transaction'}</b><small>{t.created_at ? new Date(t.created_at).toLocaleDateString() : 'Date unavailable'}</small></div><b>{Number(t.amount || 0).toLocaleString()} {account?.currency || ''}</b></div>) : <p>No completed transactions recorded yet.</p>}
+        {transactions.length ? transactions.slice(0,3).map(t=><div className="customer-list-row" key={t.id}><div><b>{t.description || t.entry_type || t.type || 'Account transaction'}</b><small>{t.created_at ? new Date(t.created_at).toLocaleDateString() : 'Date unavailable'}</small></div><b>{Number(t.amount || 0).toLocaleString()} {account?.currency || ''}</b></div>) : <p>No completed transactions recorded yet.</p>}
       </section>
       <button type="button" className="floating-support-button" aria-label="Open live chat support" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'})}><span aria-hidden="true">▱</span><small>Live chat</small></button>
 
@@ -603,7 +667,7 @@ function App() {
           <div className="customer-section-heading"><div><p className="eyebrow">HISTORY</p><h2>My requests</h2></div><span>{accountRequests.length} total</span></div>
           {accountRequests.length ? accountRequests.map(item=><div className="customer-list-row" key={item.id}><div><b>{item.request_type==='deposit'?'ACCOUNT FUNDING':'WITHDRAWAL'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{new Date(item.created_at).toLocaleString()}</small>{item.admin_note && <small>Admin response: {item.admin_note}</small>}</div><span className={`status ${item.status}`}>{item.status}</span></div>) : <p>No deposit or withdrawal requests yet.</p>}
           <div className="customer-section-heading customer-activity-heading"><div><p className="eyebrow">TRANSACTIONS</p><h2>Recent activity</h2></div></div>
-          {transactions.length ? transactions.map(t=><div className="customer-list-row" key={t.id}><div><b>{t.description || t.type || 'Account transaction'}</b><small>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'}</small></div><b>{t.amount} {account?.currency}</b></div>) : <p>No completed transactions recorded yet.</p>}
+          {transactions.length ? transactions.map(t=><div className="customer-list-row" key={t.id}><div><b>{t.description || t.entry_type || t.type || 'Account transaction'}</b><small>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'}</small></div><b>{t.amount} {account?.currency}</b></div>) : <p>No completed transactions recorded yet.</p>}
         </section>
       </>}
 
