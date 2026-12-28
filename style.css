@@ -411,3 +411,57 @@ button{background:#62b957;color:#06130b}
 
 :root .customer-balance-card .balance-currency{font-size:.42em;font-weight:700;letter-spacing:.04em;color:#e5c987;vertical-align:middle}
 :root[data-theme="light"] .customer-balance-card .balance-currency{color:#f0d99e}
+
+
+/* Prime Crest Banking — unified premium styling for the administrator workspace */
+:root .dashboard{max-width:1180px;margin:0 auto;padding:24px 0 44px;color:#f4f0e6}
+:root .dashboard-head{padding:22px 24px;margin:10px 0 20px;border:1px solid #4d4028;border-radius:18px;background:linear-gradient(120deg,#17140e,#0d0e11 68%,#211a10);box-shadow:0 14px 35px #0005}
+:root .dashboard-head h1{color:#f6f0e4;letter-spacing:-.035em}
+:root .dashboard-head p:not(.eyebrow){color:#b9b2a5}
+:root .dashboard-head .eyebrow,:root .section-heading .eyebrow{color:#d4ae63}
+:root .stats{gap:12px}
+:root .stats article{background:#111216;border:1px solid #302b20;border-radius:15px;box-shadow:0 8px 22px #0003}
+:root .stats small{color:#aaa394}
+:root .stats strong{color:#e1bc70}
+:root .panel.wide{background:#111216;border:1px solid #302b20;border-radius:16px;color:#f1eee6;box-shadow:0 9px 26px #0003;padding:20px}
+:root .panel.wide h2,:root .panel.wide b{color:#f1eee6}
+:root .panel.wide p{color:#aaa394}
+:root .panel.wide .section-heading{padding-bottom:12px;border-bottom:1px solid #302b20;margin-bottom:12px}
+:root .panel.wide .section-heading span{color:#c7b994}
+:root .panel.wide .person{border-bottom-color:#302b20}
+:root .panel.wide .person small,:root .panel.wide .hint{color:#aaa394}
+:root .panel.wide input,:root .panel.wide select,:root .panel.wide textarea{background:#151519;border:1px solid #39342a;color:#f4f0e6;border-radius:9px}
+:root .panel.wide label{color:#e5dcc8}
+:root .panel.wide button:not(.secondary):not(.danger){background:linear-gradient(135deg,#e0bd73,#b78b3e);color:#17130b}
+:root .panel.wide .secondary{background:#211e17;color:#e5d9bf;border:1px solid #3b3324}
+:root .panel.wide .danger{background:#3a2025;color:#f0a2a2}
+:root .panel.wide .status{background:#29251c;color:#e5d9bf}
+:root .panel.wide .status.approved{background:#203322;color:#b8e6b5}
+:root .panel.wide .status.pending{background:#3b301b;color:#f0d99e}
+:root .panel.wide .status.rejected,:root .panel.wide .status.suspended{background:#3a2025;color:#f0a2a2}
+:root .panel.wide .admin-fund-box{background:#1a1915;border-color:#4b402b}
+:root .panel.wide .admin-fund-box>b{color:#e1bc70}
+:root .panel.wide .admin-fund-fields input{background:#151519;border-color:#39342a;color:#f4f0e6}
+:root .panel.wide .account-control{background:#1a1915;border-color:#39342a}
+:root .panel.wide .account-control>span{color:#c7b994}
+:root .panel.wide .customer-search-label{color:#e5dcc8}
+:root .admin-secure-label{color:#e0bd73}
+:root .customer-admin-row{align-items:flex-start}
+:root .country-edit{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-top:10px}
+:root .country-edit label{min-width:190px;flex:1}
+:root[data-theme="light"] .dashboard{color:#242116}
+:root[data-theme="light"] .dashboard-head{background:linear-gradient(120deg,#f7f0e2,#fff);border-color:#e5d4af;box-shadow:0 10px 25px #4d3c1b0a}
+:root[data-theme="light"] .dashboard-head h1{color:#242116}
+:root[data-theme="light"] .dashboard-head p:not(.eyebrow){color:#777064}
+:root[data-theme="light"] .stats article,:root[data-theme="light"] .panel.wide{background:#fff;border-color:#e8e1d5;color:#242116}
+:root[data-theme="light"] .stats small,:root[data-theme="light"] .panel.wide p,:root[data-theme="light"] .panel.wide .person small{color:#777064}
+:root[data-theme="light"] .stats strong{color:#946c2d}
+:root[data-theme="light"] .panel.wide h2,:root[data-theme="light"] .panel.wide b{color:#282317}
+:root[data-theme="light"] .panel.wide .section-heading{border-bottom-color:#eee8de}
+:root[data-theme="light"] .panel.wide input,:root[data-theme="light"] .panel.wide select,:root[data-theme="light"] .panel.wide textarea{background:#fff;border-color:#ded7ca;color:#242116}
+:root[data-theme="light"] .panel.wide label{color:#3c3425}
+:root[data-theme="light"] .panel.wide .secondary{background:#f7f3ea;color:#57482d;border-color:#e7dcc6}
+:root[data-theme="light"] .panel.wide .danger{background:#fff0f0;color:#8b3030}
+:root[data-theme="light"] .panel.wide .admin-fund-box,:root[data-theme="light"] .panel.wide .account-control{background:#f8f6f0;border-color:#ece5d8}
+@media(max-width:700px){:root .dashboard{padding:12px 0 30px}:root .dashboard-head{padding:17px 15px}:root .panel.wide{padding:16px}:root .stats{grid-template-columns:1fr 1fr}:root .customer-admin-row{gap:8px}}
+@media(max-width:420px){:root .stats{grid-template-columns:1fr}}
