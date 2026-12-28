@@ -617,25 +617,22 @@ function App() {
           <button type="button" onClick={()=>setMessage('Transfers between accounts are not enabled yet. Your balance has not been changed.')}><span className="shortcut-symbol">⇄</span><span>Transfer</span></button>
           <button type="button" onClick={()=>setMessage('Bill payments are not enabled yet. No payment has been made.')}><span className="shortcut-symbol">＄</span><span>Pay Bills</span></button>
           <button type="button" onClick={()=>setMessage('Airtime purchases are not enabled yet. No airtime has been purchased.')}><span className="shortcut-symbol">▯</span><span>Airtime</span></button>
-          <button type="button" onClick={()=>{setActiveMoneyAction(current=>current ? null : 'open');setMessage('');}} aria-expanded={!!activeMoneyAction}><span className="shortcut-symbol">⇄</span><span>Move Money</span></button>
+          <button type="button" onClick={()=>openCustomerRequest('deposit')}><span className="shortcut-symbol">＋</span><span>Deposit</span></button>
+          <button type="button" onClick={()=>openCustomerRequest('withdrawal')}><span className="shortcut-symbol">↗</span><span>Withdraw</span></button>
           <button type="button" onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">•••</span><span>More</span></button>
         </div>
       </section>
 
-      {activeMoneyAction && <section className="customer-info-card customer-section move-money-panel" id="customer-move-money">
+      {['deposit','withdrawal'].includes(activeMoneyAction) && <section className="customer-info-card customer-section move-money-panel" id="customer-request-panel">
         <div className="customer-section-heading">
-          <div><p className="eyebrow">ACCOUNT SERVICES</p><h2>Move Money</h2><p className="customer-disclaimer">Account funding and withdrawals are submitted securely for administrator review. Investment applications are handled separately and will not automatically debit your account.</p></div>
-          <button type="button" className="small secondary" aria-label="Close Move Money" title="Close" onClick={()=>setActiveMoneyAction(null)}>✕</button>
+          <div><p className="eyebrow">ACCOUNT SERVICES</p><h2>{activeMoneyAction==='withdrawal'?'Withdrawal':'Deposit'}</h2><p className="customer-disclaimer">Your request will be submitted securely for administrator review. Your account balance will not change until an authorized transaction is completed.</p></div>
+          <button type="button" className="small secondary" aria-label="Close request form" title="Close" onClick={()=>setActiveMoneyAction(null)}>✕</button>
         </div>
-        <div className="customer-shortcuts approved-shortcuts move-money-actions">
-          <button type="button" className={activeMoneyAction==='deposit'?'active':''} onClick={()=>openCustomerRequest('deposit')}><span className="shortcut-symbol">＋</span><span>Deposit / funding</span></button>
-          <button type="button" className={activeMoneyAction==='withdrawal'?'active':''} onClick={()=>openCustomerRequest('withdrawal')}><span className="shortcut-symbol">↗</span><span>Withdrawal</span></button>
-        </div>
-        {['deposit','withdrawal'].includes(activeMoneyAction) && <form className="request-form" id="customer-request-form" onSubmit={submitAccountRequest}>
-          <label>Amount ({account?.currency || 'USD'})<input type="number" min="0.01" step="0.01" required placeholder={activeMoneyAction==='withdrawal'?'Enter withdrawal amount':'Enter funding amount'} value={requestForm.amount} onChange={e=>setRequestForm(current=>({...current,amount:e.target.value}))}/></label>
+        <form className="request-form" id="customer-request-form" onSubmit={submitAccountRequest}>
+          <label>Amount ({account?.currency || 'USD'})<input type="number" min="0.01" step="0.01" required placeholder={activeMoneyAction==='withdrawal'?'Enter withdrawal amount':'Enter deposit amount'} value={requestForm.amount} onChange={e=>setRequestForm(current=>({...current,amount:e.target.value}))}/></label>
           <label>Note (optional)<input type="text" maxLength="500" placeholder="Add a payment reference or note" value={requestForm.note} onChange={e=>setRequestForm(current=>({...current,note:e.target.value}))}/></label>
-          <button type="submit" disabled={busy}>{busy?'Submitting…':activeMoneyAction==='withdrawal'?'Submit withdrawal request':'Submit funding request'}</button>
-        </form>}
+          <button type="submit" disabled={busy}>{busy?'Submitting…':activeMoneyAction==='withdrawal'?'Submit withdrawal request':'Submit deposit request'}</button>
+        </form>
       </section>}
 
       <section className="customer-recent-card approved-recent-card" aria-label="Recent transactions">
