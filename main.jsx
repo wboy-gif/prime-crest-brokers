@@ -532,7 +532,7 @@ function App() {
 
     {session && mode !== 'reset-password' && profile && !isAdmin && <section className="customer-dashboard">
       <header className="customer-dashboard-head">
-        <div><p className="eyebrow">PRIME CREST BROKERS</p><h1>Dashboard</h1><p>Welcome back, {profile.full_name || session.user.email}</p></div>
+        <div><p className="eyebrow">PRIME CREST BANKING</p><h1>Welcome back</h1><p>{profile.full_name || session.user.email}</p></div>
       </header>
 
       <div className="customer-balance-card">
@@ -544,12 +544,19 @@ function App() {
         </div>
       </div>
 
-      <div className="customer-shortcuts">
-        <button disabled={!account || account.status !== 'active'} onClick={()=>openCustomerRequest('deposit')}>＋<span>Invest</span></button>
-        <button disabled={!account || account.status !== 'active'} onClick={()=>openCustomerRequest('withdrawal')}>↗<span>Withdraw</span></button>
-        <button onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}>▣<span>Accounts</span></button>
-        <button onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}>↔<span>Activity</span></button>
+      <div className="customer-shortcuts" aria-label="Quick services">
+        <button disabled={!account || account.status !== 'active'} onClick={()=>{openCustomerRequest('deposit')}}><span className="shortcut-symbol">↗</span><span>Invest</span></button>
+        <button disabled={!account || account.status !== 'active'} onClick={()=>openCustomerRequest('withdrawal')}><span className="shortcut-symbol">⇧</span><span>Withdraw</span></button>
+        <button onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">▣</span><span>Accounts</span></button>
+        <button onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">↔</span><span>History</span></button>
+        <button type="button" onClick={()=>setMessage('Gift Card trading is being prepared and is not yet available. No gift card code or payment details should be submitted here yet.')}><span className="shortcut-symbol">▤</span><span>Gift Card</span></button>
+        <button onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">◌</span><span>Support</span></button>
       </div>
+      <section className="customer-recent-card" aria-label="Recent transactions">
+        <div className="customer-section-heading"><div><p className="eyebrow">ACCOUNT OVERVIEW</p><h2>Recent transactions</h2></div><button type="button" className="small secondary" onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}>View all</button></div>
+        {transactions.length ? transactions.slice(0,3).map(t=><div className="customer-list-row" key={t.id}><div><b>{t.description || t.type || 'Account transaction'}</b><small>{t.created_at ? new Date(t.created_at).toLocaleDateString() : 'Date unavailable'}</small></div><b>{Number(t.amount || 0).toLocaleString()} {account?.currency || ''}</b></div>) : <p>No completed transactions recorded yet.</p>}
+      </section>
+      <button type="button" className="floating-support-button" aria-label="Open live chat support" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'})}><span aria-hidden="true">▱</span><small>Live chat</small></button>
 
       <div className="customer-overview-grid">
         <article className="customer-info-card">
@@ -612,7 +619,7 @@ function App() {
     </section>}
 
     {session && mode !== 'reset-password' && !profile && !busy && <section className="panel"><p>We couldn't load your profile. {message}</p><button onClick={logout}>Sign out</button></section>}
-    <footer>© Prime Crest Brokers · Information and account access platform. No deposits, custody or trading execution are enabled by this release.</footer>
+    <footer>© Prime Crest Banking · Secure digital account access.</footer>
   </main>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
