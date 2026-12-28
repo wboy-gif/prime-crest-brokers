@@ -399,7 +399,7 @@ function App() {
   });
 
   if (!isSupabaseConfigured) return <main className="shell">
-    <header className="top"><div className="brand">PRIME CREST <span>BROKERS</span></div></header>
+    <header className="top"><div className="brand">PRIME CREST <span>BANKING</span></div></header>
     <section className="hero"><p className="eyebrow">TRADE WITH CLARITY</p><h1>A clearer way to approach markets.</h1>
       <p>Explore a modern customer experience for market information, account applications and support.</p>
       <div className="notice"><b>Setup required</b><br/>Add the Supabase project URL and publishable key in Vercel environment variables before registration and login can work.</div>
