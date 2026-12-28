@@ -595,31 +595,58 @@ function App() {
     </section>}
 
     {session && mode !== 'reset-password' && profile && !isAdmin && <section className="customer-dashboard">
-      <header className="customer-dashboard-head">
-        <div><p className="eyebrow">PRIME CREST BANKING</p><h1>Welcome back</h1><p>{profile.full_name || session.user.email}</p></div>
+      <header className="customer-dashboard-head approved-customer-header">
+        <div className="approved-brand-row">
+          <div className="approved-brand-mark" aria-hidden="true">♜</div>
+          <div className="approved-brand-name">PRIME CREST<br/>BANKING<small>TRADE WITH CLARITY</small></div>
+          <div className="approved-header-actions">
+            <button type="button" aria-label="Notifications" onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}>♧</button>
+            <button type="button" aria-label="Profile" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'})}>●</button>
+          </div>
+        </div>
+        <div className="approved-greeting"><span>Welcome back</span><h1>Good day, <em>{profile.full_name?.split(' ')[0] || 'Customer'}</em></h1></div>
       </header>
 
-      <div className="customer-balance-card">
-         <div className="balance-card-top"><span>Available account balance</span><div className="balance-card-actions"><button type="button" className="balance-visibility" onClick={()=>setShowBalance(value=>!value)} aria-pressed={showBalance} aria-label={showBalance?'Hide account balance':'Show account balance'} title={showBalance?'Hide account balance':'Show account balance'}><span aria-hidden="true">👁️</span></button><span className={`account-live-state ${account?.status==='active'?'is-active':'is-inactive'}`}><i aria-hidden="true"></i>{account?.status==='active'?'Account active':account?.status==='inactive'?'Account inactive':profile.approval_status}</span></div></div>
-         <strong>{account ? <>{showBalance ? Number(account.balance || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) : '••••••••'} <small className="balance-currency">{account.currency}</small></> : 'Account pending'}</strong>
+      <div className="customer-balance-card approved-balance-card">
+        <div className="balance-card-top"><span>▣ &nbsp; TOTAL ACCOUNT BALANCE</span><div className="balance-card-actions"><button type="button" className="balance-visibility" onClick={()=>setShowBalance(value=>!value)} aria-pressed={showBalance} aria-label={showBalance?'Hide account balance':'Show account balance'}><span aria-hidden="true">👁</span></button></div></div>
+        <strong>{account ? <><span className="approved-currency-symbol">{account.currency === 'NGN' ? '₦' : account.currency}</span> {showBalance ? Number(account.balance || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) : '••••••••'}</> : 'Account pending'}</strong>
         <div className="balance-card-bottom">
-          <div><small>ACCOUNT NUMBER</small><b>{account?.account_number || 'Not created yet'}</b></div>
-          <div><small>CURRENCY</small><b>{account?.currency || '—'}</b></div>
+          <div><small>ACCOUNT NUMBER</small><b>{account?.account_number ? '•••• •••• ' + account.account_number.slice(-4) : 'Not created yet'}</b></div>
+          <div><small>CURRENCY</small><b><i className="approved-live-dot"></i> {account?.currency || '—'}</b></div>
+          <div><small>STATUS</small><b className={account?.status==='active'?'approved-status-active':'approved-status-pending'}>{account?.status==='active'?'✓ Active':account?.status || profile.approval_status}</b></div>
         </div>
       </div>
 
-      <div className="customer-shortcuts" aria-label="Quick services">
-        <button type="button" onClick={()=>setMessage('Investment applications are being set up separately from account deposits. No money will be moved through this shortcut yet.')}><span className="shortcut-symbol">↗</span><span>Invest</span></button>
-        <button disabled={!account || account.status !== 'active'} onClick={()=>openCustomerRequest('withdrawal')}><span className="shortcut-symbol">⇧</span><span>Withdraw</span></button>
-        <button onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">▣</span><span>Accounts</span></button>
-        <button onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">↔</span><span>History</span></button>
-        <button type="button" onClick={()=>setMessage('Gift Card trading is being prepared and is not yet available. No gift card code or payment details should be submitted here yet.')}><span className="shortcut-symbol">▤</span><span>Gift Card</span></button>
-        <button onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">◌</span><span>Support</span></button>
-      </div>
-      <section className="customer-recent-card" aria-label="Recent transactions">
-        <div className="customer-section-heading"><div><p className="eyebrow">ACCOUNT OVERVIEW</p><h2>Recent transactions</h2></div><button type="button" className="small secondary" onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}>View all</button></div>
-        {transactions.length ? transactions.slice(0,3).map(t=><div className="customer-list-row" key={t.id}><div><b>{t.description || t.entry_type || t.type || 'Account transaction'}</b><small>{t.created_at ? new Date(t.created_at).toLocaleDateString() : 'Date unavailable'}</small></div><b>{Number(t.amount || 0).toLocaleString()} {account?.currency || ''}</b></div>) : <p>No completed transactions recorded yet.</p>}
+      <section className="approved-quick-section">
+        <div className="approved-section-title"><h2>Quick services</h2><span>›</span></div>
+        <div className="customer-shortcuts approved-shortcuts" aria-label="Quick services">
+          <button type="button" onClick={()=>setMessage('Transfers between accounts are not enabled yet. Your balance has not been changed.')}><span className="shortcut-symbol">⇄</span><span>Transfer</span></button>
+          <button type="button" disabled={!account || account.status!=='active'} onClick={()=>{setRequestForm(current=>({...current,type:'deposit'}));document.getElementById('customer-request-form')?.scrollIntoView({behavior:'smooth'});}}><span className="shortcut-symbol">▣</span><span>Add Money</span></button>
+          <button type="button" disabled={!account || account.status!=='active'} onClick={()=>openCustomerRequest('withdrawal')}><span className="shortcut-symbol">⇧</span><span>Withdraw</span></button>
+          <button type="button" onClick={()=>setMessage('Bill payments are not enabled yet. No payment has been made.')}><span className="shortcut-symbol">＄</span><span>Pay Bills</span></button>
+          <button type="button" onClick={()=>setMessage('Airtime purchases are not enabled yet. No airtime has been purchased.')}><span className="shortcut-symbol">▯</span><span>Airtime</span></button>
+          <button type="button" onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">•••</span><span>More</span></button>
+        </div>
       </section>
+
+      <section className="customer-recent-card approved-recent-card" aria-label="Recent transactions">
+        <div className="customer-section-heading"><div><h2>Recent transactions</h2></div><button type="button" className="approved-view-all" onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}>View all →</button></div>
+        {transactions.length ? transactions.slice(0,3).map(t=><div className="customer-list-row" key={t.id}><div><b>{t.description || t.entry_type || t.type || 'Account transaction'}</b><small>{t.created_at ? new Date(t.created_at).toLocaleDateString() : 'Date unavailable'}</small></div><b>{t.entry_type==='credit'?'+':'−'}{Number(t.amount || 0).toLocaleString()} {account?.currency || ''}</b></div>) : <div className="approved-empty-transactions"><span>▤</span><b>No transactions yet</b><small>Your transactions will appear here</small></div>}
+      </section>
+
+      <section className="approved-assistance-card">
+        <div className="approved-support-icon">♧</div><div><b>Need assistance?</b><small>Our support team is here to help.</small></div>
+        <button type="button" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'})}>● Live Chat</button>
+      </section>
+
+      <nav className="approved-bottom-nav" aria-label="Customer banking navigation">
+        <button type="button" className="active" onClick={()=>document.querySelector('.customer-dashboard')?.scrollIntoView({behavior:'smooth'})}><span>⌂</span>Home</button>
+        <button type="button" onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}><span>▱</span>Accounts</button>
+        <button type="button" onClick={()=>document.getElementById('customer-request-form')?.scrollIntoView({behavior:'smooth'})}><span>⇄</span>Transfers</button>
+        <button type="button" onClick={()=>setMessage('Card services are not enabled yet.')}><span>▣</span>Cards</button>
+        <button type="button" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'})}><span>●</span>Profile</button>
+      </nav>
+
       <button type="button" className="floating-support-button" aria-label="Open live chat support" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'})}><span aria-hidden="true">▱</span><small>Live chat</small></button>
 
       <div className="customer-overview-grid">
