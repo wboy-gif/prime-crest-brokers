@@ -702,3 +702,22 @@ button{background:#62b957;color:#06130b}
  :root .approved-shortcuts{gap:5px}
  :root .approved-shortcuts button>span:last-child{font-size:9px}
 }
+
+
+/* Customer dashboard feature suite */
+:root .feature-panel{scroll-margin-top:20px}
+:root .feature-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-top:14px}
+:root .feature-shortcuts button{background:var(--surface-card,#f5f2e9);color:var(--text-main,#25251f);border:1px solid var(--border-soft,#e5dfd1);text-align:left}
+:root .feature-panel textarea{width:100%;padding:12px;border:1px solid #dce3ef;border-radius:10px;background:#fff;font:inherit;resize:vertical}
+:root .goal-item{padding:14px 0;border-bottom:1px solid var(--border-soft,#e8e3d8)}
+:root .goal-track{height:9px;margin:10px 0 7px;border-radius:12px;background:#e9e5da;overflow:hidden}
+:root .goal-track span{display:block;height:100%;border-radius:12px;background:linear-gradient(90deg,#c9a34f,#79b68a)}
+:root .goal-item small{color:#7a7a72;font-size:12px}
+:root .statement-summary{display:flex;flex-direction:column;padding:15px;margin:14px 0;background:#f6f4ee;border-radius:12px}
+:root .statement-summary b{font-size:26px}
+:root .statement-summary small{color:#777}
+:root .card-empty-state{display:grid;justify-items:center;text-align:center;padding:25px 14px}
+:root .card-empty-state>span{font-size:35px;color:#b18b3f}
+:root .card-empty-state p{max-width:560px;color:#74736c;line-height:1.6}
+:root .security-password-form{margin:18px 0;padding-top:16px;border-top:1px solid #e9e4d8}
+@media(max-width:520px){:root .feature-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}:root .feature-panel{padding:15px}}
