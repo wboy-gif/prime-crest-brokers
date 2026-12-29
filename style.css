@@ -798,3 +798,64 @@ button{background:#62b957;color:#06130b}
 .account-request-item p { margin:6px 0; overflow-wrap:anywhere; font-size:13px; }
 .account-request-payout-note { color:var(--muted,#77808c); font-size:12px !important; }
 .account-request-reviewed { display:block; margin-top:8px; }
+
+
+/* Dedicated service screens: OPay-style full-page navigation */
+:root .customer-dashboard .feature-panel,
+:root .customer-dashboard .move-money-panel{
+  position:fixed!important;
+  inset:0!important;
+  z-index:80!important;
+  width:100%!important;
+  max-width:850px!important;
+  height:100dvh!important;
+  max-height:100dvh!important;
+  min-height:100dvh!important;
+  margin:0 auto!important;
+  padding:calc(22px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom))!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:0 0 0 100vmax rgba(5,8,13,.72)!important;
+  background:var(--card,#fff)!important;
+}
+:root .customer-dashboard .feature-panel .customer-section-heading,
+:root .customer-dashboard .move-money-panel .customer-section-heading{
+  position:sticky;
+  top:calc(-22px - env(safe-area-inset-top));
+  z-index:2;
+  padding:18px 0 14px;
+  background:var(--card,#fff);
+  border-bottom:1px solid rgba(160,140,105,.22);
+}
+:root .customer-dashboard .feature-panel .customer-section-heading>button,
+:root .customer-dashboard .move-money-panel .customer-section-heading>button{
+  flex:0 0 auto;
+}
+:root .customer-dashboard .feature-panel .request-form,
+:root .customer-dashboard .move-money-panel .request-form{
+  max-width:620px;
+}
+:root .customer-dashboard .customer-support-popup{
+  inset:0!important;
+  z-index:90!important;
+  width:100%!important;
+  max-width:850px!important;
+  height:100dvh!important;
+  max-height:100dvh!important;
+  margin:0 auto!important;
+  border-radius:0!important;
+  display:flex!important;
+}
+@media(min-width:851px){
+  :root .customer-dashboard .feature-panel,
+  :root .customer-dashboard .move-money-panel,
+  :root .customer-dashboard .customer-support-popup{
+    left:50%!important;
+    right:auto!important;
+    transform:translateX(-50%);
+    border-left:1px solid rgba(160,140,105,.25)!important;
+    border-right:1px solid rgba(160,140,105,.25)!important;
+  }
+}
