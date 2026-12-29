@@ -43,7 +43,7 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [recentTransactionsOpen, setRecentTransactionsOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('prime-crest-theme') || 'light'; } catch { return 'light'; } });
-  const [siteSettings, setSiteSettings] = useState({site_name:'Prime Crest Banking',tagline:'Secure digital banking',welcome_message:'Welcome to Prime Crest Banking',support_email:'',support_phone:'',logo_url:'',brand_primary:'#17283e',brand_accent:'#c5a65d'});
+  const [siteSettings, setSiteSettings] = useState({site_name:'Prime Crest Banking',tagline:'Secure digital banking',welcome_message:'Welcome to Prime Crest Banking',support_email:'',support_phone:'',logo_url:'',brand_primary:'#17283e',brand_accent:'#c5a65d',email_sender_name:'Prime Crest Banking',email_reply_to:''});
   const [settingsDraft, setSettingsDraft] = useState(null);
 
   useEffect(() => {
@@ -533,6 +533,31 @@ function App() {
     const timer = setInterval(() => { loadSupportMessages(); }, 5000);
     return () => clearInterval(timer);
   }, [session, profile, selectedChatUser]);
+  async function refreshAdminSession() {
+    if (!isAdmin || !supabase) return;
+    setBusy(true); setMessage('');
+    try {
+      const {data,error} = await supabase.auth.refreshSession();
+      if (error || !data?.session) throw error || new Error('The administrator session could not be refreshed.');
+      setSession(data.session);
+      setMessage('Administrator session refreshed successfully.');
+    } catch (error) { setMessage(error.message || 'Session refresh failed.'); }
+    finally { setBusy(false); }
+  }
+
+  async function signOutAllAdminSessions() {
+    if (!isAdmin || !supabase) return;
+    if (!window.confirm('Sign out this administrator account from all devices, including this session? You will need to sign in again.')) return;
+    setBusy(true);
+    try {
+      const {error} = await supabase.auth.signOut({scope:'global'});
+      if (error) throw error;
+      setSession(null); setProfile(null); setAccount(null); setTransactions([]); setMode('admin-login');
+      setMessage('This administrator account has been signed out on all devices.');
+    } catch (error) { setMessage(error.message || 'Could not sign out all sessions.'); }
+    finally { setBusy(false); }
+  }
+
   async function logout() {
     if (supabase) await supabase.auth.signOut();
     setAccount(null); setTransactions([]); setProfile(null); setMode('home');
@@ -781,7 +806,7 @@ function App() {
         <label>Customer support phone<input type="tel" maxLength="40" value={(settingsDraft || siteSettings).support_phone} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),support_phone:e.target.value}))}/></label>
         <button disabled={busy}>{busy?'Saving…':'Save website settings'}</button>
       </form></section>
-      <section className="panel wide admin-settings-panel" id="admin-email-settings"><div className="section-heading"><h2>Email Settings</h2><span>Delivery configuration</span></div><p>Configure the sender identity and notification templates for registration, account requests, loans, investments and password recovery. Provider credentials must remain server-side and will never be displayed here.</p></section>
+      <section className="panel wide admin-settings-panel" id="admin-email-settings"><div className="section-heading"><h2>Email Settings</h2><span>Sender identity</span></div><p>Set the preferred sender name and reply-to address for a future email-provider connection. These settings are saved with the site configuration, but they do not send email by themselves. Email delivery must be connected through a server-side provider before notifications can be sent.</p><form className="request-form" onSubmit={saveSiteSettings}><label>Sender display name<input required maxLength="100" value={(settingsDraft || siteSettings).email_sender_name || 'Prime Crest Banking'} onChange={e=>setSettingsDraft(current=>({...((current || siteSettings)),email_sender_name:e.target.value}))}/></label><label>Reply-to email address<input type="email" maxLength="160" placeholder="support@example.com" value={(settingsDraft || siteSettings).email_reply_to || ''} onChange={e=>setSettingsDraft(current=>({...((current || siteSettings)),email_reply_to:e.target.value}))}/></label><button disabled={busy}>{busy?'Saving…':'Save email settings'}</button></form><p className="hint">Provider API keys and SMTP passwords are not stored in this table or exposed to the browser. Password recovery continues to use Supabase Auth.</p></section>
       <section className="panel wide admin-settings-panel" id="admin-branding-settings"><div className="section-heading"><h2>Branding & Logo</h2><span>Brand identity</span></div><form className="request-form" onSubmit={saveSiteSettings}>
         <label>Logo image URL<input type="url" placeholder="https://…" value={(settingsDraft || siteSettings).logo_url} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),logo_url:e.target.value}))}/></label>
         <label>Primary brand colour<input type="color" value={(settingsDraft || siteSettings).brand_primary} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),brand_primary:e.target.value}))}/></label>
@@ -789,7 +814,7 @@ function App() {
         <div style={{background:(settingsDraft || siteSettings).brand_primary,color:'#fff',borderBottom:'4px solid '+(settingsDraft || siteSettings).brand_accent,padding:'18px',borderRadius:'10px'}}>{(settingsDraft || siteSettings).logo_url ? <img src={(settingsDraft || siteSettings).logo_url} alt="Brand logo preview" style={{maxWidth:'150px',maxHeight:'64px',objectFit:'contain'}}/> : <strong>{(settingsDraft || siteSettings).site_name}</strong>}<small style={{display:'block'}}>{(settingsDraft || siteSettings).tagline}</small></div>
         <button disabled={busy}>{busy?'Saving…':'Save branding'}</button>
       </form><p className="hint">Logo and brand colour settings are shared. Logo URL must point to a publicly accessible image.</p></section>
-      <section className="panel wide admin-settings-panel" id="admin-security-settings"><div className="section-heading"><h2>Admin & Security</h2><span>Restricted access</span></div><p>Administrator access is restricted to approved profiles. Sensitive financial actions continue to require confirmation and are recorded through the existing account ledger and approval workflows.</p><p className="hint">Do not share administrator credentials. Additional role management and audit controls require dedicated server-side permissions before they can be safely enabled.</p></section>
+      <section className="panel wide admin-settings-panel" id="admin-security-settings"><div className="section-heading"><h2>Admin & Security</h2><span>Restricted access</span></div><p>Administrator access is restricted to approved profiles. Role changes are intentionally not available from this browser dashboard.</p><div className="admin-security-grid"><div><small>Signed-in administrator</small><b>{session.user.email}</b></div><div><small>Access role</small><b>Approved administrator</b></div><div><small>Session expiry</small><b>{session.expires_at ? new Date(session.expires_at*1000).toLocaleString() : 'Managed by Supabase Auth'}</b></div></div><div className="actions admin-security-actions"><button type="button" className="secondary" disabled={busy} onClick={refreshAdminSession}>Refresh session</button><button type="button" className="danger" disabled={busy} onClick={signOutAllAdminSessions}>Sign out all devices</button></div><form className="request-form security-password-form" onSubmit={changePassword}><label>Change administrator password<input name="newPassword" type="password" minLength="8" autoComplete="new-password" required placeholder="Enter a new password (8+ characters)"/></label><button disabled={busy}>{busy?'Updating…':'Update administrator password'}</button></form><p className="hint">Financial approvals remain protected by server-side checks. Do not share your password or session. Use a unique password and sign out all devices if you suspect unauthorised access.</p></section>
       <div className="stats"><article><small>PENDING APPLICATIONS</small><strong>{pending.length}</strong></article><article><small>REGISTERED PROFILES LOADED</small><strong>{customers.length}</strong></article><article><small>UNREAD NOTIFICATIONS</small><strong>{adminNotifications.filter(item=>!item.read_at).length}</strong></article></div>
       <section className="panel wide" id="admin-notifications"><div className="section-heading"><h2>Admin notifications</h2><span>{adminNotifications.filter(item=>!item.read_at).length} unread</span></div>
         {adminNotifications.length===0 ? <p>No new notifications. New customer requests and support messages will appear here.</p> : adminNotifications.map(item=><div className="person" key={item.id}><div><b>{item.title}</b><small>{item.body}</small><small>{new Date(item.created_at).toLocaleString()}</small></div>{!item.read_at && <button type="button" className="small secondary" disabled={busy} onClick={async()=>{const {error}=await supabase.from('app_notifications').update({read_at:new Date().toISOString()}).eq('id',item.id);if(error)setMessage(error.message);else setAdminNotifications(rows=>rows.map(row=>row.id===item.id?{...row,read_at:new Date().toISOString()}:row));}}>Mark read</button>}</div>)}
