@@ -703,7 +703,7 @@ function App() {
 
   if (!isSupabaseConfigured) return <main className="shell">
     <header className="top"><div className="brand">{siteSettings.site_name.toUpperCase()}</div></header>
-    <section className="hero"><p className="eyebrow">TRADE WITH CLARITY</p><h1>A clearer way to approach markets.</h1>
+    <section className="hero"><p className="eyebrow">TRADE WITH CLARITY</p><h1>{siteSettings.welcome_message || 'Welcome to Prime Crest Banking'}</h1>
       <p>Explore a modern customer experience for market information, account applications and support.</p>
       <div className="notice"><b>Setup required</b><br/>Add the Supabase project URL and publishable key in Vercel environment variables before registration and login can work.</div>
     </section><footer>© Prime Crest Banking · Website platform</footer></main>;
