@@ -614,7 +614,8 @@ button{background:#62b957;color:#06130b}
 :root .customer-support-popup-head small{color:#81796b}
 :root .customer-support-popup-actions{display:flex;gap:7px}
 :root .customer-support-popup-actions button{width:36px;height:36px;border:1px solid #e3dac8;border-radius:50%;background:#fff;color:#594a30;font-size:20px}
-:root .customer-support-popup-actions .customer-support-close{background:#17253a;color:#fff;border-color:#17253a;font-size:25px}
+:root .customer-support-popup-actions .customer-support-back{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:auto;min-width:104px;height:42px;padding:0 14px;border:1px solid #c9a85d;border-radius:10px;background:#17253a;color:#fff;font-size:15px;font-weight:750;line-height:1;white-space:nowrap;box-shadow:0 2px 5px #0002}
+:root .customer-support-popup-actions .customer-support-back span{font-size:18px;line-height:1}
 :root .customer-support-popup .customer-chat-messages{flex:1;min-height:150px;max-height:none;padding:14px;overflow-y:auto;background:#fff}
 :root .customer-support-popup .support-chat-compose{padding:11px 12px;margin:0;border-top:1px solid #eee8de;background:#fff}
 :root .customer-support-popup .support-chat-compose input{background:#fff;color:#242116;border-color:#ded7ca}
