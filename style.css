@@ -775,3 +775,11 @@ button{background:#62b957;color:#06130b}
 :root .goal-item-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0}
 :root .goal-delete-button{padding:6px 10px;border:1px solid #dfcaca;border-radius:8px;background:transparent;color:#a23d3d;font-size:12px;font-weight:700}
 :root .goal-delete-button:disabled{opacity:.55;cursor:not-allowed}
+
+
+/* Clear status and review notes for customer financial applications. */
+:root .financial-request-status{display:inline-flex;align-self:flex-start;width:max-content;padding:4px 9px;border-radius:20px;background:#f1f3f5;color:#475467;font-size:11px;font-weight:800;text-transform:capitalize}
+:root .financial-request-status.status-pending{background:#fff4dc;color:#8b6418}
+:root .financial-request-status.status-approved{background:#e7f5ec;color:#216b3b}
+:root .financial-request-status.status-rejected{background:#faeaea;color:#a33131}
+:root .financial-admin-note{padding:8px 10px;border-left:3px solid #b7c4d5;background:rgba(120,140,160,.08);border-radius:4px;line-height:1.45}
