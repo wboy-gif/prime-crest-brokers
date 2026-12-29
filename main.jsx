@@ -781,6 +781,17 @@ function App() {
         </div>
       </section>
 
+      <section className="customer-promo-banner" aria-label="Prime Crest promotions">
+        <div className="customer-promo-copy">
+          <span className="customer-promo-eyebrow">PRIME CREST SPOTLIGHT</span>
+          <h2>Make your next money move count.</h2>
+          <p>Set a savings goal, track your progress and build better financial habits with Prime Crest.</p>
+          <button type="button" onClick={()=>setActiveFeature('savings')}>Explore savings goals <span aria-hidden="true">→</span></button>
+        </div>
+        <div className="customer-promo-art" aria-hidden="true"><span>₦</span><i></i><b></b></div>
+        <span className="customer-promo-label">CUSTOMER SPOTLIGHT</span>
+      </section>
+
       {['loan','investment'].includes(activeFeature) && <section className="customer-info-card customer-section feature-panel" id="financial-application-panel"><div className="customer-section-heading"><div><p className="eyebrow">CUSTOMER APPLICATION</p><h2>{activeFeature==='loan'?'Loan application':'Investment application'}</h2></div><button type="button" className="small secondary" onClick={()=>setActiveFeature('')}>✕</button></div><p className="customer-disclaimer">This is an application for review, not an approved loan or investment contract. No money is deducted or credited when you submit it. Rates, terms and outcomes must be confirmed separately in writing.</p><form className="request-form" onSubmit={submitFinancialRequest}><label>Amount ({account?.currency || '—'})<input type="number" min="0.01" step="0.01" required value={financialRequestForm.amount} onChange={e=>setFinancialRequestForm(v=>({...v,amount:e.target.value}))} placeholder="Enter requested amount"/></label><label>Purpose / details<textarea rows="3" maxLength="1000" value={financialRequestForm.purpose} onChange={e=>setFinancialRequestForm(v=>({...v,purpose:e.target.value}))} placeholder={activeFeature==='loan'?'Explain what the loan is for':'Tell us what you would like to invest in'}/></label><button disabled={busy}>{busy?'Submitting…':`Submit ${activeFeature} application`}</button></form></section>}
 
       {['deposit','withdrawal'].includes(activeMoneyAction) && <section className="customer-info-card customer-section move-money-panel" id="customer-request-panel">
