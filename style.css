@@ -882,3 +882,7 @@ button{background:#62b957;color:#06130b}
 .admin-security-actions{margin:14px 0 20px;flex-wrap:wrap}
 .admin-security-actions .danger{background:#f8e2df;color:#8d2e24}
 @media(max-width:700px){.admin-security-grid{grid-template-columns:1fr}}
+
+.brand-logo{display:block;width:auto;max-width:170px;max-height:48px;object-fit:contain}
+.drawer-brand-logo{max-width:48px;max-height:48px}
+.approved-brand-logo{width:42px;height:42px;object-fit:contain;border-radius:10px}
