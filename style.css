@@ -874,3 +874,11 @@ button{background:#62b957;color:#06130b}
 :root .admin-settings-panel{scroll-margin-top:84px;border-color:#e2d8c4}
 :root .admin-settings-panel .section-heading h2{color:#1d2e43}
 @media(max-width:600px){:root .admin-control-centre{width:calc(100% - 22px);margin:14px auto 40px}:root .admin-control-centre .dashboard-head{padding:20px 16px}:root .admin-control-nav{margin:12px -2px 16px;padding:9px}:root .admin-control-nav a{padding:9px 11px;font-size:11px}}
+
+.admin-security-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.admin-security-grid>div{display:grid;gap:7px;min-width:0;padding:14px;border:1px solid #e4e9f1;border-radius:12px;background:#f7f9fc}
+.admin-security-grid small{font-size:11px;color:#718096;font-weight:700}
+.admin-security-grid b{font-size:14px;color:#17243a;overflow-wrap:anywhere}
+.admin-security-actions{margin:14px 0 20px;flex-wrap:wrap}
+.admin-security-actions .danger{background:#f8e2df;color:#8d2e24}
+@media(max-width:700px){.admin-security-grid{grid-template-columns:1fr}}
