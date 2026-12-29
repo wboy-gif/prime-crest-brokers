@@ -407,10 +407,11 @@ function App() {
 
   async function changePassword(e) {
     e.preventDefault();
-    const password = e.currentTarget.elements.newPassword.value;
+    const formElement = e.currentTarget;
+    const password = formElement.elements.newPassword.value;
     if (password.length < 8) { setMessage('Use at least 8 characters for your new password.'); return; }
     setBusy(true); setMessage('');
-    try { const {error} = await supabase.auth.updateUser({password}); if (error) throw error; e.currentTarget.reset(); setMessage('Your password has been updated.'); }
+    try { const {error} = await supabase.auth.updateUser({password}); if (error) throw error; formElement.reset(); setMessage('Your password has been updated.'); }
     catch(error) { setMessage(error.message || 'Password could not be updated.'); }
     finally { setBusy(false); }
   }
