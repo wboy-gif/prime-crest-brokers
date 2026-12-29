@@ -860,3 +860,17 @@ button{background:#62b957;color:#06130b}
     border-right:1px solid rgba(160,140,105,.25)!important;
   }
 }
+
+
+/* Private Prime Crest administration control centre */
+:root .admin-control-centre{width:min(100% - 32px,1280px);max-width:1280px;margin:24px auto 60px}
+:root .admin-control-centre .dashboard-head{position:relative;align-items:flex-start;padding:26px 28px;border:1px solid #d7bd7d;border-radius:18px;background:linear-gradient(120deg,#14253b,#203d45);color:#fff}
+:root .admin-control-centre .dashboard-head h1,:root .admin-control-centre .dashboard-head p{color:#fff}
+:root .admin-control-centre .admin-secure-label{color:#e7c477}
+:root .admin-control-nav{position:sticky;top:0;z-index:20;display:flex;gap:8px;overflow-x:auto;margin:16px 0 20px;padding:12px;border:1px solid #e4dccb;border-radius:14px;background:#fff;box-shadow:0 8px 24px #18263a12;scrollbar-width:thin}
+:root .admin-control-nav a{flex:0 0 auto;padding:10px 13px;border:1px solid #e7e1d5;border-radius:9px;background:#f8f6f0;color:#26364a;font-size:12px;font-weight:750;text-decoration:none;white-space:nowrap}
+:root .admin-control-nav a:hover,:root .admin-control-nav a:focus{border-color:#c5a65d;background:#17283e;color:#fff;outline:none}
+:root .admin-control-centre .stats{margin:0 0 18px}
+:root .admin-settings-panel{scroll-margin-top:84px;border-color:#e2d8c4}
+:root .admin-settings-panel .section-heading h2{color:#1d2e43}
+@media(max-width:600px){:root .admin-control-centre{width:calc(100% - 22px);margin:14px auto 40px}:root .admin-control-centre .dashboard-head{padding:20px 16px}:root .admin-control-nav{margin:12px -2px 16px;padding:9px}:root .admin-control-nav a{padding:9px 11px;font-size:11px}}
