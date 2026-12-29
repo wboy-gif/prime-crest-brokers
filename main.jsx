@@ -938,7 +938,7 @@ function App() {
       </>}
 
       {chatOpen && <section className="customer-support-popup" id="customer-support" role="dialog" aria-label="Live chat with Prime Crest support">
-        <div className="customer-support-popup-head"><div><span className="eyebrow">HELP & SUPPORT</span><h2>Live chat</h2><small>Prime Crest support team</small></div><div className="customer-support-popup-actions"><button type="button" aria-label="Refresh messages" onClick={loadSupportMessages}>↻</button><button type="button" className="customer-support-close" aria-label="Close live chat" onClick={()=>setChatOpen(false)}>Close</button></div></div>
+        <div className="customer-support-popup-head"><div><span className="eyebrow">HELP & SUPPORT</span><h2>Live chat</h2><small>Prime Crest support team</small></div><div className="customer-support-popup-actions"><button type="button" aria-label="Refresh messages" onClick={loadSupportMessages}>↻</button><button type="button" className="customer-support-close" aria-label="Back to dashboard" onClick={()=>setChatOpen(false)}>← Back</button></div></div>
         <div className="support-chat-messages customer-chat-messages">
           {supportMessages.map(item=><div className={item.sender_role==='admin'?'chat-bubble admin':'chat-bubble customer'} key={item.id}><small>{item.sender_role==='admin'?'Prime Crest Support':'You'} · {new Date(item.created_at).toLocaleString()}</small><p>{item.message}</p></div>)}
           {supportMessages.length===0 && <p className="customer-chat-empty">No messages yet. Send us a message if you need assistance.</p>}
