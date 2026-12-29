@@ -813,6 +813,20 @@ function App() {
 
       {['loan','investment'].includes(activeFeature) && <section className="customer-info-card customer-section feature-panel" id="financial-application-panel"><div className="customer-section-heading"><div><p className="eyebrow">CUSTOMER APPLICATION</p><h2>{activeFeature==='loan'?'Loan application':'Investment application'}</h2></div><button type="button" className="small secondary" onClick={()=>setActiveFeature('')}>✕</button></div><p className="customer-disclaimer">This is an application for review, not an approved loan or investment contract. No money is deducted or credited when you submit it. Rates, terms and outcomes must be confirmed separately in writing.</p><form className="request-form" onSubmit={submitFinancialRequest}><label>Amount ({account?.currency || '—'})<input type="number" min="0.01" step="0.01" required value={financialRequestForm.amount} onChange={e=>setFinancialRequestForm(v=>({...v,amount:e.target.value}))} placeholder="Enter requested amount"/></label><label>Purpose / details<textarea rows="3" maxLength="1000" value={financialRequestForm.purpose} onChange={e=>setFinancialRequestForm(v=>({...v,purpose:e.target.value}))} placeholder={activeFeature==='loan'?'Explain what the loan is for':'Tell us what you would like to invest in'}/></label><button disabled={busy}>{busy?'Submitting…':`Submit ${activeFeature} application`}</button></form></section>}
 
+      {accountRequests.length > 0 && <section className="customer-info-card customer-section account-request-history" id="customer-request-history">
+        <div className="customer-section-heading"><div><p className="eyebrow">REQUEST TRACKER</p><h2>Deposit & withdrawal requests</h2></div><span className="request-history-count">{accountRequests.length}</span></div>
+        <p className="customer-disclaimer">Track the review of each request below. A deposit is credited only after receipt is verified. An approved withdrawal still requires the administrator to send the payout separately.</p>
+        {accountRequests.map(item=><article className="account-request-item" key={item.id}>
+          <div className="account-request-item-top"><div><b>{item.request_type==='withdrawal'?'Withdrawal request':'Deposit request'}</b><small>{new Date(item.created_at).toLocaleString()}</small></div><span className={`account-request-status ${item.status||'pending'}`}>{item.status||'pending'}</span></div>
+          <strong className="account-request-amount">{Number(item.amount||0).toLocaleString()} {item.currency||account?.currency||''}</strong>
+          {item.customer_note && <p><small>Your note:</small> {item.customer_note}</p>}
+          {item.admin_note && <p><small>Administrator note:</small> {item.admin_note}</p>}
+          {item.reviewed_at && <small className="account-request-reviewed">Reviewed {new Date(item.reviewed_at).toLocaleString()}</small>}
+          {item.request_type==='withdrawal' && item.status==='approved' && <p className="account-request-payout-note">Approved for review. This status does not confirm that the external payout has been sent.</p>}
+          {item.request_type==='deposit' && item.status==='pending' && <p className="account-request-payout-note">Waiting for the administrator to verify receipt.</p>}
+        </article>)}
+      </section>}
+
       {['deposit','withdrawal'].includes(activeMoneyAction) && <section className="customer-info-card customer-section move-money-panel" id="customer-request-panel">
         <div className="customer-section-heading">
           <div><p className="eyebrow">ACCOUNT SERVICES</p><h2>{activeMoneyAction==='withdrawal'?'Withdrawal':'Deposit'}</h2><p className="customer-disclaimer">Your request will be submitted securely for administrator review. Your account balance will not change until an authorized transaction is completed.</p></div>
