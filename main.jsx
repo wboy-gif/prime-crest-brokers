@@ -29,6 +29,7 @@ function App() {
   const [accountRequests, setAccountRequests] = useState([]);
   const [adminRequests, setAdminRequests] = useState([]);
   const [adminNotifications, setAdminNotifications] = useState([]);
+  const [customerNotifications, setCustomerNotifications] = useState([]);
   const [supportMessages, setSupportMessages] = useState([]);
   const [chatOpen, setChatOpen] = useState(false);
   const [supportLastReadAt, setSupportLastReadAt] = useState(0);
@@ -139,12 +140,16 @@ function App() {
         if (a.data) {
           const tx = await supabase.from('account_ledger_entries').select('*').eq('account_id',a.data.id).order('created_at',{ascending:false}).limit(500);
           if (!tx.error) { setAllTransactions(tx.data || []); setTransactions((tx.data || []).slice(0,10)); } else setMessage('Account loaded, but transaction history could not be loaded: ' + tx.error.message);
-          const [goalsResult, productRequests] = await Promise.all([
+          const [goalsResult, productRequests, customerNoticeResult] = await Promise.all([
             supabase.from('customer_savings_goals').select('id,title,target_amount,saved_amount,target_date,status,created_at').eq('user_id',uid).order('created_at',{ascending:false}),
-            supabase.from('customer_financial_requests').select('id,request_type,amount,currency,purpose,status,admin_note,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(50)
+            supabase.from('customer_financial_requests').select('id,request_type,amount,currency,purpose,status,admin_note,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(50),
+            supabase.from('app_notifications').select('id,event_type,title,body,related_id,created_at,read_at').order('created_at',{ascending:false}).limit(100)
           ]);
           if (!goalsResult.error) setSavingsGoals(goalsResult.data || []); else setMessage('Savings goals need the latest database setup before they can be loaded.');
           if (!productRequests.error) setFinancialRequests(productRequests.data || []); else setMessage('Loan and investment applications need the latest database setup before they can be loaded.');
+          if (!customerNoticeResult.error) setCustomerNotifications(customerNoticeResult.data || []);
+          const customerNoticeResult = await supabase.from('app_notifications').select('id,event_type,title,body,related_id,created_at,read_at').order('created_at',{ascending:false}).limit(100);
+          if (!customerNoticeResult.error) setCustomerNotifications(customerNoticeResult.data || []);
           const requestRows = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',a.data.id).order('created_at',{ascending:false}).limit(50);
           if (!requestRows.error) setAccountRequests(requestRows.data || []); else setMessage('Account loaded, but request history is unavailable: ' + requestRows.error.message);
           await loadSupportMessages();
@@ -575,12 +580,14 @@ function App() {
         setAccountRequests(requestResult.data || []);
         setAllTransactions(transactionResult.data || []);
         setTransactions((transactionResult.data || []).slice(0,10));
-        const [goalsResult, productRequests] = await Promise.all([
+        const [goalsResult, productRequests, customerNoticeResult] = await Promise.all([
           supabase.from('customer_savings_goals').select('id,title,target_amount,saved_amount,target_date,status,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false}),
-          supabase.from('customer_financial_requests').select('id,request_type,amount,currency,purpose,status,admin_note,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false}).limit(50)
+          supabase.from('customer_financial_requests').select('id,request_type,amount,currency,purpose,status,admin_note,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false}).limit(50),
+          supabase.from('app_notifications').select('id,event_type,title,body,related_id,created_at,read_at').order('created_at',{ascending:false}).limit(100)
         ]);
         if (!goalsResult.error) setSavingsGoals(goalsResult.data || []);
         if (!productRequests.error) setFinancialRequests(productRequests.data || []);
+        if (!customerNoticeResult.error) setCustomerNotifications(customerNoticeResult.data || []);
       } catch (error) {
         setMessage('Account information could not be refreshed: ' + (error.message || 'Please try again.'));
       } finally {
@@ -812,7 +819,7 @@ function App() {
         <button type="button" className="active" onClick={()=>document.querySelector('.customer-dashboard')?.scrollIntoView({behavior:'smooth'})}><span>⌂</span>Home</button>
         <button type="button" onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}><span>▱</span>Accounts</button>
         <button type="button" onClick={()=>setMessage('Transfer services will be added separately.')}><span>⇄</span>Transfers</button>
-        <button type="button" onClick={()=>setMessage('Card services are not enabled yet.')}><span>▣</span>Cards</button>
+        <button type="button" onClick={()=>setActiveFeature('cards')}><span>▣</span>Cards</button>
         <button type="button" onClick={openSupportChat}><span>●</span>Support</button>
       </nav>
 
@@ -820,7 +827,7 @@ function App() {
 
       {activeFeature==='more' && <section className="customer-info-card customer-section feature-panel"><div className="customer-section-heading"><h2>More banking services</h2><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div><div className="feature-shortcuts"><button onClick={()=>setActiveFeature('notifications')}>Notifications</button><button onClick={()=>setActiveFeature('overview')}>Financial overview</button><button onClick={()=>setActiveFeature('savings')}>Savings goals</button><button onClick={()=>setActiveFeature('statements')}>Statements</button><button onClick={()=>setActiveFeature('cards')}>Cards</button><button onClick={()=>setActiveFeature('security')}>Profile & security</button></div></section>}
 
-      {activeFeature==='notifications' && <section className="customer-info-card customer-section feature-panel"><div className="customer-section-heading"><div><p className="eyebrow">ACCOUNT UPDATES</p><h2>Notifications centre</h2></div><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div>{[...accountRequests.map(x=>({id:`ar-${x.id}`,date:x.created_at,title:`${x.request_type==='withdrawal'?'Withdrawal':'Deposit'} request ${x.status}`,detail:`${Number(x.amount).toLocaleString()} ${x.currency}`})),...financialRequests.map(x=>({id:`fr-${x.id}`,date:x.created_at,title:`${x.request_type} application ${x.status}`,detail:`${Number(x.amount).toLocaleString()} ${x.currency}`})),...supportMessages.filter(x=>x.sender_role==='admin').map(x=>({id:`sm-${x.id}`,date:x.created_at,title:'New support reply',detail:x.message})),...transactions.map(x=>({id:`tx-${x.id}`,date:x.created_at,title:x.description || (x.entry_type==='credit'?'Account credit':'Account debit'),detail:`${Number(x.amount||0).toLocaleString()} ${account?.currency||''}`}))].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,30).map(x=><div className="customer-list-row" key={x.id}><div><b>{x.title}</b><small>{x.detail}</small></div><small>{x.date?new Date(x.date).toLocaleString():''}</small></div>)}{!accountRequests.length&&!financialRequests.length&&!supportMessages.length&&!transactions.length&&<p>No account notifications yet. New account activity and support replies will appear here.</p>}</section>}
+      {activeFeature==='notifications' && <section className="customer-info-card customer-section feature-panel"><div className="customer-section-heading"><div><p className="eyebrow">ACCOUNT UPDATES</p><h2>Notifications centre</h2></div><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div>{customerNotifications.length ? customerNotifications.map(item=><div className="customer-list-row" key={item.id}><div><b>{item.title}</b><small>{item.body}</small><small>{new Date(item.created_at).toLocaleString()}</small></div>{!item.read_at && <button type="button" className="small secondary" disabled={busy} onClick={async()=>{const readAt=new Date().toISOString();const {error}=await supabase.from('app_notifications').update({read_at:readAt}).eq('id',item.id);if(error)setMessage(error.message);else setCustomerNotifications(rows=>rows.map(row=>row.id===item.id?{...row,read_at:readAt}:row));}}>Mark read</button>}</div>) : <p>No account notifications yet. New account activity and support replies will appear here.</p>}</section>}
 
       {activeFeature==='overview' && <section className="customer-info-card customer-section feature-panel"><div className="customer-section-heading"><div><p className="eyebrow">YOUR MONEY</p><h2>Financial overview</h2></div><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div><p className="customer-disclaimer">Monthly totals are calculated from recorded ledger entries only. Credits are shown as income and debits as spending.</p><div className="monthly-chart-legend"><span><i className="income-dot"/>Income</span><span><i className="spending-dot"/>Spending</span></div><div className="monthly-chart">{monthlyActivity.map(item=><div className="monthly-chart-column" key={item.label}><div className="monthly-chart-bars"><span className="income-bar" title={`Income ${item.income}`} style={{height:`${Math.max(2,item.income/monthlyMaximum*100)}%`}}/><span className="spending-bar" title={`Spending ${item.spending}`} style={{height:`${Math.max(2,item.spending/monthlyMaximum*100)}%`}}/></div><small>{item.label}</small></div>)}</div><div className="monthly-chart-totals"><div><small>Recorded income</small><b>{monthlyActivity.reduce((sum,item)=>sum+item.income,0).toLocaleString()} {account?.currency||''}</b></div><div><small>Recorded spending</small><b>{monthlyActivity.reduce((sum,item)=>sum+item.spending,0).toLocaleString()} {account?.currency||''}</b></div></div></section>}
 
