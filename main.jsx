@@ -800,10 +800,10 @@ function App() {
       </header>
 
       <div className="customer-balance-card approved-balance-card">
-        <div className="balance-card-top"><span>▣ &nbsp; TOTAL ACCOUNT BALANCE</span><div className="balance-card-actions"><button type="button" className="balance-visibility" onClick={()=>setShowBalance(value=>!value)} aria-pressed={showBalance} aria-label={showBalance?'Hide account balance':'Show account balance'}><span aria-hidden="true">👁</span></button></div></div>
+        <div className="balance-card-top"><span>▣ &nbsp; TOTAL ACCOUNT BALANCE</span><div className="balance-card-actions"><button type="button" className="balance-visibility" onClick={()=>setShowBalance(value=>!value)} aria-pressed={showBalance} aria-label={showBalance?'Hide account balance':'Show account balance'}><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>{!showBalance && <path d="M3 3 21 21"/>}</svg></button></div></div>
         <strong>{account ? <><span className="approved-currency-symbol">{account.currency === 'NGN' ? '₦' : account.currency}</span> {showBalance ? Number(account.balance || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) : '••••••••'}</> : 'Account pending'}</strong>
         <div className="balance-card-bottom">
-          <div><small>ACCOUNT NUMBER</small><b>{account?.account_number ? '•••• •••• ' + account.account_number.slice(-4) : 'Not created yet'}</b></div>
+          <div><small>ACCOUNT NUMBER</small><b>{account?.account_number || 'Not created yet'}</b></div>
           <div><small>CURRENCY</small><b><i className="approved-live-dot"></i> {account?.currency || '—'}</b></div>
           <div><small>STATUS</small><b className={account?.status==='active'?'approved-status-active':'approved-status-pending'}>{account?.status==='active'?'✓ Active':account?.status || profile.approval_status}</b></div>
         </div>
