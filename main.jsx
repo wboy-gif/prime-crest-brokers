@@ -43,6 +43,8 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [recentTransactionsOpen, setRecentTransactionsOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('prime-crest-theme') || 'light'; } catch { return 'light'; } });
+  const [siteSettings, setSiteSettings] = useState({site_name:'Prime Crest Banking',tagline:'Secure digital banking',welcome_message:'Welcome to Prime Crest Banking',support_email:'',support_phone:'',logo_url:'',brand_primary:'#17283e',brand_accent:'#c5a65d'});
+  const [settingsDraft, setSettingsDraft] = useState(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -52,6 +54,37 @@ function App() {
   useEffect(() => {
     if (window.location.pathname.replace(/\/+$/, '') === '/admin') setMode('admin-login');
   }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.from('site_settings').select('setting_key,setting_value').then(({data,error}) => {
+      if (error) return;
+      const values = Object.fromEntries((data || []).map(row => [row.setting_key, row.setting_value]));
+      setSiteSettings(current => ({...current,...Object.fromEntries(Object.entries(values).map(([key,value]) => [key, typeof value === 'string' ? value : String(value ?? '')]))}));
+    });
+  }, []);
+
+  useEffect(() => {
+    document.title = siteSettings.site_name || 'Prime Crest Banking';
+    document.documentElement.style.setProperty('--brand-primary', siteSettings.brand_primary || '#17283e');
+    document.documentElement.style.setProperty('--brand-accent', siteSettings.brand_accent || '#c5a65d');
+  }, [siteSettings]);
+
+  async function saveSiteSettings(event) {
+    event.preventDefault();
+    if (!isAdmin || !settingsDraft || !supabase) return;
+    setBusy(true); setMessage('');
+    try {
+      const rows = Object.entries(settingsDraft).map(([setting_key,setting_value]) => ({setting_key,setting_value}));
+      const {error} = await supabase.from('site_settings').upsert(rows,{onConflict:'setting_key'});
+      if (error) throw error;
+      setSiteSettings(current => ({...current,...settingsDraft}));
+      setSettingsDraft(null);
+      setMessage('Website settings saved and published for all visitors.');
+    } catch (error) {
+      setMessage('Could not save website settings: ' + error.message + '. Confirm that website-settings-migration.sql has been run in Supabase.');
+    } finally { setBusy(false); }
+  }
 
   useEffect(() => {
     if (!supabase) return;
@@ -644,7 +677,7 @@ function App() {
   });
 
   if (!isSupabaseConfigured) return <main className="shell">
-    <header className="top"><div className="brand">PRIME CREST <span>BANKING</span></div></header>
+    <header className="top"><div className="brand">{siteSettings.site_name.toUpperCase()}</div></header>
     <section className="hero"><p className="eyebrow">TRADE WITH CLARITY</p><h1>A clearer way to approach markets.</h1>
       <p>Explore a modern customer experience for market information, account applications and support.</p>
       <div className="notice"><b>Setup required</b><br/>Add the Supabase project URL and publishable key in Vercel environment variables before registration and login can work.</div>
@@ -655,7 +688,7 @@ function App() {
       <div className="brand-lockup">
         <button type="button" className="menu-toggle" aria-label="Open navigation menu" aria-expanded={menuOpen} onClick={()=>setMenuOpen(open=>!open)}><span></span><span></span><span></span></button>
         <div className="bank-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div>
-        <div className="brand">PRIME CREST <span>BANKING</span><small>SECURE DIGITAL BANKING</small></div>
+        <div className="brand">{siteSettings.site_name.toUpperCase()}<small>{siteSettings.tagline.toUpperCase()}</small></div>
       </div>
 
     </header>
@@ -740,9 +773,22 @@ function App() {
     {session && mode !== 'reset-password' && profile && isAdmin && window.location.pathname.replace(/\/+$/, '') === '/admin' && <section className="dashboard admin-control-centre" id="admin-dashboard">
       <div className="dashboard-head"><div><p className="eyebrow">SECURE ADMINISTRATION</p><h1>Admin dashboard</h1><p>Welcome back · {session.user.email}</p></div><span className="admin-secure-label">● Secure session</span></div>
       <nav className="admin-control-nav" aria-label="Administrator sections">{[['Overview','admin-dashboard'],['Customers','admin-customers'],['Accounts','admin-customers'],['Transactions','admin-requests'],['Loans','admin-financial-applications'],['Investments','admin-financial-applications'],['Notifications','admin-notifications'],['Live Support','admin-support'],['Website Settings','admin-website-settings'],['Email Settings','admin-email-settings'],['Branding & Logo','admin-branding-settings'],['Admin & Security','admin-security-settings']].map(([label,target])=><a key={label} href={'#'+target}>{label}</a>)}</nav>
-      <section className="panel wide admin-settings-panel" id="admin-website-settings"><div className="section-heading"><h2>Website Settings</h2><span>Site-wide controls</span></div><p>Manage the public website name, homepage copy, contact details and footer content from this area. Shared settings storage is being prepared so saved changes apply consistently to every visitor.</p></section>
+      <section className="panel wide admin-settings-panel" id="admin-website-settings"><div className="section-heading"><h2>Website Settings</h2><span>Site-wide controls</span></div><form className="request-form" onSubmit={saveSiteSettings}>
+        <label>Website name<input required maxLength="80" value={(settingsDraft || siteSettings).site_name} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),site_name:e.target.value}))}/></label>
+        <label>Tagline<input maxLength="120" value={(settingsDraft || siteSettings).tagline} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),tagline:e.target.value}))}/></label>
+        <label>Homepage welcome message<input maxLength="180" value={(settingsDraft || siteSettings).welcome_message} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),welcome_message:e.target.value}))}/></label>
+        <label>Customer support email<input type="email" maxLength="160" value={(settingsDraft || siteSettings).support_email} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),support_email:e.target.value}))}/></label>
+        <label>Customer support phone<input type="tel" maxLength="40" value={(settingsDraft || siteSettings).support_phone} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),support_phone:e.target.value}))}/></label>
+        <button disabled={busy}>{busy?'Saving…':'Save website settings'}</button>
+      </form></section>
       <section className="panel wide admin-settings-panel" id="admin-email-settings"><div className="section-heading"><h2>Email Settings</h2><span>Delivery configuration</span></div><p>Configure the sender identity and notification templates for registration, account requests, loans, investments and password recovery. Provider credentials must remain server-side and will never be displayed here.</p></section>
-      <section className="panel wide admin-settings-panel" id="admin-branding-settings"><div className="section-heading"><h2>Branding & Logo</h2><span>Brand identity</span></div><p>Manage the Prime Crest Banking logo, brand colours and public-facing identity assets.</p></section>
+      <section className="panel wide admin-settings-panel" id="admin-branding-settings"><div className="section-heading"><h2>Branding & Logo</h2><span>Brand identity</span></div><form className="request-form" onSubmit={saveSiteSettings}>
+        <label>Logo image URL<input type="url" placeholder="https://…" value={(settingsDraft || siteSettings).logo_url} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),logo_url:e.target.value}))}/></label>
+        <label>Primary brand colour<input type="color" value={(settingsDraft || siteSettings).brand_primary} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),brand_primary:e.target.value}))}/></label>
+        <label>Accent / gold colour<input type="color" value={(settingsDraft || siteSettings).brand_accent} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),brand_accent:e.target.value}))}/></label>
+        <div style={{background:(settingsDraft || siteSettings).brand_primary,color:'#fff',borderBottom:'4px solid '+(settingsDraft || siteSettings).brand_accent,padding:'18px',borderRadius:'10px'}}>{(settingsDraft || siteSettings).logo_url ? <img src={(settingsDraft || siteSettings).logo_url} alt="Brand logo preview" style={{maxWidth:'150px',maxHeight:'64px',objectFit:'contain'}}/> : <strong>{(settingsDraft || siteSettings).site_name}</strong>}<small style={{display:'block'}}>{(settingsDraft || siteSettings).tagline}</small></div>
+        <button disabled={busy}>{busy?'Saving…':'Save branding'}</button>
+      </form><p className="hint">Logo and brand colour settings are shared. Logo URL must point to a publicly accessible image.</p></section>
       <section className="panel wide admin-settings-panel" id="admin-security-settings"><div className="section-heading"><h2>Admin & Security</h2><span>Restricted access</span></div><p>Administrator access is restricted to approved profiles. Sensitive financial actions continue to require confirmation and are recorded through the existing account ledger and approval workflows.</p><p className="hint">Do not share administrator credentials. Additional role management and audit controls require dedicated server-side permissions before they can be safely enabled.</p></section>
       <div className="stats"><article><small>PENDING APPLICATIONS</small><strong>{pending.length}</strong></article><article><small>REGISTERED PROFILES LOADED</small><strong>{customers.length}</strong></article><article><small>UNREAD NOTIFICATIONS</small><strong>{adminNotifications.filter(item=>!item.read_at).length}</strong></article></div>
       <section className="panel wide" id="admin-notifications"><div className="section-heading"><h2>Admin notifications</h2><span>{adminNotifications.filter(item=>!item.read_at).length} unread</span></div>
