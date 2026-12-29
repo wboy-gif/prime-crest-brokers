@@ -148,8 +148,6 @@ function App() {
           if (!goalsResult.error) setSavingsGoals(goalsResult.data || []); else setMessage('Savings goals need the latest database setup before they can be loaded.');
           if (!productRequests.error) setFinancialRequests(productRequests.data || []); else setMessage('Loan and investment applications need the latest database setup before they can be loaded.');
           if (!customerNoticeResult.error) setCustomerNotifications(customerNoticeResult.data || []);
-          const customerNoticeResult = await supabase.from('app_notifications').select('id,event_type,title,body,related_id,created_at,read_at').order('created_at',{ascending:false}).limit(100);
-          if (!customerNoticeResult.error) setCustomerNotifications(customerNoticeResult.data || []);
           const requestRows = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',a.data.id).order('created_at',{ascending:false}).limit(50);
           if (!requestRows.error) setAccountRequests(requestRows.data || []); else setMessage('Account loaded, but request history is unavailable: ' + requestRows.error.message);
           await loadSupportMessages();
