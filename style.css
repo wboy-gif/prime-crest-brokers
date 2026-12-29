@@ -742,3 +742,19 @@ button{background:#62b957;color:#06130b}
 :root .goal-progress-form{display:flex;gap:8px;margin-top:10px}
 :root .goal-progress-form input{min-width:0;flex:1;padding:9px;border:1px solid #ded8cb;border-radius:9px}
 @media(max-width:520px){:root .monthly-chart{gap:6px;height:145px}:root .monthly-chart-totals{gap:7px}:root .monthly-chart-totals>div{padding:9px}:root .goal-progress-form{flex-direction:column}}
+
+
+/* Prime Crest customer dashboard promotional spotlight */
+:root .customer-promo-banner{position:relative;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:190px;margin:4px 0 26px;padding:24px 26px;overflow:hidden;border:1px solid #d5b66e;border-radius:20px;background:linear-gradient(112deg,#142a26 0%,#1b4038 58%,#8a682e 145%);color:#fff;box-shadow:0 12px 28px #142a2618}
+:root .customer-promo-copy{position:relative;z-index:2;max-width:570px}
+:root .customer-promo-eyebrow{display:block;margin-bottom:9px;color:#e8c77c;font-size:10px;font-weight:900;letter-spacing:.18em}
+:root .customer-promo-copy h2{margin:0 0 8px;color:#fff;font-size:clamp(20px,3vw,27px);line-height:1.15}
+:root .customer-promo-copy p{max-width:480px;margin:0 0 16px;color:#e2e9e2;font-size:13px;line-height:1.55}
+:root .customer-promo-copy button{display:inline-flex;align-items:center;gap:10px;padding:10px 15px;border:0;border-radius:9px;background:#e7c477;color:#17251e;font-weight:850;font-size:12px}
+:root .customer-promo-art{position:relative;display:grid;place-items:center;flex:0 0 145px;width:145px;height:145px;border:1px solid #ffffff35;border-radius:50%;background:radial-gradient(circle,#d7b76c33 0 36%,transparent 37%);color:#f0d28b}
+:root .customer-promo-art span{z-index:1;font-family:Georgia,serif;font-size:68px;font-weight:700}
+:root .customer-promo-art i,:root .customer-promo-art b{position:absolute;width:112px;height:112px;border:1px solid #e8c77c66;border-radius:50%;transform:rotate(-25deg) scaleY(.45)}
+:root .customer-promo-art b{transform:rotate(55deg) scaleY(.45)}
+:root .customer-promo-label{position:absolute;right:18px;top:16px;color:#f4d995;font-size:8px;font-weight:800;letter-spacing:.14em;opacity:.8}
+:root[data-theme="light"] .customer-promo-banner{background:linear-gradient(112deg,#17352f,#245449 68%,#8a682e 145%)}
+@media(max-width:520px){:root .customer-promo-banner{min-height:170px;margin:0 0 21px;padding:21px 17px;border-radius:16px}:root .customer-promo-art{position:absolute;right:-38px;bottom:-35px;width:132px;height:132px;opacity:.38}:root .customer-promo-copy{max-width:100%}:root .customer-promo-copy p{max-width:85%}:root .customer-promo-label{right:12px;top:12px;font-size:7px}}
