@@ -50,6 +50,10 @@ function App() {
   }, [theme]);
 
   useEffect(() => {
+    if (window.location.pathname.replace(/\/+$/, '') === '/admin') setMode('admin-login');
+  }, []);
+
+  useEffect(() => {
     if (!supabase) return;
     supabase.from('countries').select('country_code,country_name').eq('is_active', true).order('country_name')
       .then(({data,error}) => { if (error) setMessage('Could not load country list: ' + error.message); else setCountries(data || []); });
@@ -665,7 +669,7 @@ function App() {
     {menuOpen && <><button className="drawer-scrim" aria-label="Close navigation menu" onClick={()=>setMenuOpen(false)}></button><aside className="bank-drawer" aria-label="Main navigation">
       <div className="drawer-heading"><div className="bank-mark"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div><div><b>PRIME CREST BANKING</b><small>SECURE DIGITAL BANKING</small></div><button className="drawer-close" onClick={()=>setMenuOpen(false)} aria-label="Close menu">Close</button></div>
       <p className="drawer-label">MENU</p>
-      {!session ? <><button className="drawer-link" onClick={()=>{setMode('home');setMenuOpen(false)}}>⌂ <span>Home</span></button><button className="drawer-link" onClick={()=>{setMode('register');setMenuOpen(false)}}>＋ <span>Create an account</span></button><button className="drawer-link" onClick={()=>{setMode('login');setMenuOpen(false)}}>↪ <span>Login</span></button><button className="drawer-link" onClick={()=>{setMode('admin-login');setMenuOpen(false)}}>▣ <span>Administrator login</span></button></> :
+      {!session ? <><button className="drawer-link" onClick={()=>{setMode('home');setMenuOpen(false)}}>⌂ <span>Home</span></button><button className="drawer-link" onClick={()=>{setMode('register');setMenuOpen(false)}}>＋ <span>Create an account</span></button><button className="drawer-link" onClick={()=>{setMode('login');setMenuOpen(false)}}>↪ <span>Login</span></button></> :
       isAdmin ? <><button className="drawer-link" onClick={()=>{document.getElementById('admin-dashboard')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⌂ <span>Dashboard overview</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-applications')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>▤ <span>Applications</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-funding')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>＋ <span>Fund customer</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-customers')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>♙ <span>Customer profiles</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-requests')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⇄ <span>Customer requests</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-support')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}><span className="chat-menu-icon" aria-hidden="true">▱<i></i></span> <span>Live chat support</span></button></> :
       <><button className="drawer-link" onClick={()=>{document.querySelector('.customer-dashboard')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⌂ <span>My dashboard</span></button><button className="drawer-link" onClick={()=>{document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>▣ <span>Accounts overview</span></button><button className="drawer-link" onClick={()=>{setMessage('Investment and withdrawal services will be handled separately.');setMenuOpen(false)}}>＋ <span>Services</span></button><button className="drawer-link" onClick={()=>{document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>↔ <span>Account activity</span></button><button className="drawer-link" onClick={()=>{openSupportChat();setMenuOpen(false)}}><span className="chat-menu-icon" aria-hidden="true">▱<i></i></span> <span>Live chat support</span></button></>}
       <div className="drawer-tools">
@@ -712,8 +716,14 @@ function App() {
       {mode==='register' && <p className="switch" onClick={()=>setMode('login')}>Already registered? Log in</p>}
       {mode==='forgot-password' && <p className="switch" onClick={()=>{setMessage('');setMode('login')}}>Back to login</p>}
       {mode==='admin-login' && <p className="hint">Administrator access is restricted to an approved admin profile. Customer accounts cannot enter this dashboard.</p>}
+      <section className="panel wide admin-settings-panel" id="admin-website-settings"><div className="section-heading"><h2>Website Settings</h2><span>Site-wide controls</span></div><p>Manage the public website name, homepage copy, contact details and footer content from this area. Shared settings storage is being prepared so saved changes apply consistently to every visitor.</p></section>
+      <section className="panel wide admin-settings-panel" id="admin-email-settings"><div className="section-heading"><h2>Email Settings</h2><span>Delivery configuration</span></div><p>Configure the sender identity and notification templates for registration, account requests, loans, investments and password recovery. Provider credentials must remain server-side and will never be displayed here.</p></section>
+      <section className="panel wide admin-settings-panel" id="admin-branding-settings"><div className="section-heading"><h2>Branding & Logo</h2><span>Brand identity</span></div><p>Manage the Prime Crest Banking logo, brand colours and public-facing identity assets.</p></section>
+      <section className="panel wide admin-settings-panel" id="admin-security-settings"><div className="section-heading"><h2>Admin & Security</h2><span>Restricted access</span></div><p>Administrator access is restricted to approved profiles. Sensitive financial actions continue to require confirmation and are recorded through the existing account ledger and approval workflows.</p><p className="hint">Do not share administrator credentials. Additional role management and audit controls require dedicated server-side permissions before they can be safely enabled.</p></section>
       {message && <p className="message">{message}</p>}
     </section>}
+
+    {session && profile && !isAdmin && window.location.pathname.replace(/\/+$/, '') === '/admin' && <section className="panel"><p className="eyebrow">RESTRICTED ADMINISTRATION</p><h2>Administrator access required</h2><p>This account is not authorised to access the administration area.</p><button onClick={logout}>Sign out</button></section>}
 
     {mode === 'reset-password' && <section className="panel">
       <p className="eyebrow">ACCOUNT RECOVERY</p><h2>Choose a new password</h2>
@@ -727,8 +737,9 @@ function App() {
 
     {session && mode !== 'reset-password' && busy && !profile && <section className="panel"><p>Loading your secure workspace…</p></section>}
 
-    {session && mode !== 'reset-password' && profile && isAdmin && <section className="dashboard" id="admin-dashboard">
+    {session && mode !== 'reset-password' && profile && isAdmin && window.location.pathname.replace(/\/+$/, '') === '/admin' && <section className="dashboard admin-control-centre" id="admin-dashboard">
       <div className="dashboard-head"><div><p className="eyebrow">SECURE ADMINISTRATION</p><h1>Admin dashboard</h1><p>Welcome back · {session.user.email}</p></div><span className="admin-secure-label">● Secure session</span></div>
+      <nav className="admin-control-nav" aria-label="Administrator sections">{[['Overview','admin-dashboard'],['Customers','admin-customers'],['Accounts','admin-customers'],['Transactions','admin-requests'],['Loans','admin-financial-applications'],['Investments','admin-financial-applications'],['Notifications','admin-notifications'],['Live Support','admin-support'],['Website Settings','admin-website-settings'],['Email Settings','admin-email-settings'],['Branding & Logo','admin-branding-settings'],['Admin & Security','admin-security-settings']].map(([label,target])=><a key={label} href={'#'+target}>{label}</a>)}</nav>
       <div className="stats"><article><small>PENDING APPLICATIONS</small><strong>{pending.length}</strong></article><article><small>REGISTERED PROFILES LOADED</small><strong>{customers.length}</strong></article><article><small>UNREAD NOTIFICATIONS</small><strong>{adminNotifications.filter(item=>!item.read_at).length}</strong></article></div>
       <section className="panel wide" id="admin-notifications"><div className="section-heading"><h2>Admin notifications</h2><span>{adminNotifications.filter(item=>!item.read_at).length} unread</span></div>
         {adminNotifications.length===0 ? <p>No new notifications. New customer requests and support messages will appear here.</p> : adminNotifications.map(item=><div className="person" key={item.id}><div><b>{item.title}</b><small>{item.body}</small><small>{new Date(item.created_at).toLocaleString()}</small></div>{!item.read_at && <button type="button" className="small secondary" disabled={busy} onClick={async()=>{const {error}=await supabase.from('app_notifications').update({read_at:new Date().toISOString()}).eq('id',item.id);if(error)setMessage(error.message);else setAdminNotifications(rows=>rows.map(row=>row.id===item.id?{...row,read_at:new Date().toISOString()}:row));}}>Mark read</button>}</div>)}
@@ -794,7 +805,7 @@ function App() {
       {message && <p className="message">{message}</p>}
     </section>}
 
-    {session && mode !== 'reset-password' && profile && !isAdmin && <section className="customer-dashboard">
+    {session && mode !== 'reset-password' && profile && !isAdmin && window.location.pathname.replace(/\/+$/, '') !== '/admin' && <section className="customer-dashboard">
       <header className="customer-dashboard-head approved-customer-header">
         <div className="approved-brand-row">
           <button type="button" className="menu-toggle customer-menu-toggle" aria-label="Open navigation menu" aria-expanded={menuOpen} onClick={()=>setMenuOpen(open=>!open)}><span></span><span></span><span></span></button>
