@@ -14,7 +14,9 @@ CREATE TABLE IF NOT EXISTS public.app_notifications (
 CREATE INDEX IF NOT EXISTS app_notifications_recipient_created_idx
   ON public.app_notifications(recipient_user_id, created_at DESC);
 ALTER TABLE public.app_notifications ENABLE ROW LEVEL SECURITY;
-GRANT SELECT, UPDATE ON public.app_notifications TO authenticated;
+GRANT SELECT ON public.app_notifications TO authenticated;
+REVOKE UPDATE ON public.app_notifications FROM authenticated;
+GRANT UPDATE (read_at) ON public.app_notifications TO authenticated;
 DROP POLICY IF EXISTS "Users read their own notifications" ON public.app_notifications;
 CREATE POLICY "Users read their own notifications" ON public.app_notifications
   FOR SELECT TO authenticated USING (recipient_user_id = auth.uid());
@@ -140,3 +142,10 @@ BEGIN
 END; $$;
 REVOKE ALL ON FUNCTION public.admin_review_customer_financial_request(uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.admin_review_customer_financial_request(uuid,text,text) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.notify_admins_of_customer_event(text,text,text,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.notify_account_request_created() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.notify_financial_request_created() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.notify_customer_of_account_request_review() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.notify_customer_of_financial_review() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.notify_support_message() FROM PUBLIC;
