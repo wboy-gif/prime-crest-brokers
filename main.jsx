@@ -749,6 +749,26 @@ function App() {
         <label className="customer-search-label">Search customers<input className="customer-search" type="search" placeholder="Search name, email, phone, country or account number" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/></label>
         {filteredCustomers.length === 0 ? <p>No customers match that search.</p> : filteredCustomers.map(x=><div className="person customer-admin-row" key={x.user_id}><div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'} · Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><div className="country-edit"><label>Set customer country<select value={countryEdits[x.user_id] ?? x.country_code ?? ''} onChange={e=>setCountryEdits(current=>({...current,[x.user_id]:e.target.value}))}><option value="">Select country</option>{countries.map(country=><option key={country.country_code} value={country.country_code}>{country.country_name}</option>)}</select></label><button className="small secondary" disabled={busy || !(countryEdits[x.user_id] ?? x.country_code)} onClick={()=>saveCustomerCountry(x.user_id)}>Save country</button></div>{x.account ? <><small>Account: <b>{x.account.account_number}</b> · {x.account.currency} · Balance: {Number(x.account.balance || 0).toFixed(2)} {x.account.currency} · Account status: <b className={x.account.status==='active'?'account-state-active':'account-state-inactive'}>{x.account.status==='active'?'● Active':'○ Inactive'}</b></small><div className="account-control"><span>Customer account access</span><button type="button" className={x.account.status==='active'?'small danger':'small'} disabled={busy} onClick={()=>setCustomerAccountStatus(x.user_id,x.account.status==='active'?'inactive':'active')}>{x.account.status==='active'?'Deactivate account':'Activate account'}</button></div><div className="admin-activity"><b>Recent ledger activity</b>{x.recentTransactions?.length ? x.recentTransactions.map(t=><small key={t.id}>{t.created_at ? new Date(t.created_at).toLocaleString() : 'Date unavailable'} · {t.description || t.entry_type || 'Account entry'} · {t.entry_type==='credit'?'+':'−'}{Number(t.amount).toFixed(2)} {x.account.currency}</small>) : <small>No ledger entries recorded.</small>}</div></> : <small>Account: Not created yet</small>}</div><span className={`status ${x.approval_status}`}>{x.approval_status}</span></div>)}
       </section>
+      <section className="panel wide" id="admin-requests">
+        <div className="section-heading"><h2>Deposit & withdrawal requests</h2><span>{adminRequests.filter(item=>item.status==='pending').length} pending</span></div>
+        <p>Review customer deposit and withdrawal requests here. Deposits are credited only after you independently verify receipt. Approved withdrawals are debited from the customer account; the external payout must still be sent separately.</p>
+        {adminRequests.length===0 ? <p>No deposit or withdrawal requests have been submitted yet.</p> : adminRequests.map(item=>{
+          const customer=customers.find(x=>x.user_id===item.user_id);
+          return <div className="person" key={item.id}>
+            <div>
+              <b>{item.request_type==='withdrawal'?'Withdrawal request':'Deposit request'} · {Number(item.amount).toLocaleString()} {item.currency}</b>
+              <small>{customer?.full_name || customer?.email || 'Customer'} · Account {customer?.account?.account_number || 'unavailable'} · {item.created_at ? new Date(item.created_at).toLocaleString() : 'Date unavailable'}</small>
+              {item.customer_note && <small>Customer note: {item.customer_note}</small>}
+              {item.admin_note && <small>Administrator note: {item.admin_note}</small>}
+              <small className={`financial-request-status status-${item.status}`}>Status: {item.status}</small>
+            </div>
+            {item.status==='pending' && <div className="actions">
+              <button className="small" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'approved')}>Approve</button>
+              <button className="small danger" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'rejected')}>Reject</button>
+            </div>}
+          </div>;
+        })}
+      </section>
       <section className="panel wide support-chat-admin" id="admin-support">
         <div className="section-heading"><h2>Live customer support</h2><span>{new Set(supportMessages.map(item=>item.user_id)).size} conversations</span></div>
         <p>Messages refresh automatically. Select a customer to read and reply.</p>
