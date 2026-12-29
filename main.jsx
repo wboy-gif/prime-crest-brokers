@@ -22,6 +22,8 @@ function App() {
   const [accountRequests, setAccountRequests] = useState([]);
   const [adminRequests, setAdminRequests] = useState([]);
   const [supportMessages, setSupportMessages] = useState([]);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [supportLastReadAt, setSupportLastReadAt] = useState(0);
   const [selectedChatUser, setSelectedChatUser] = useState('');
   const [chatDraft, setChatDraft] = useState('');
   const [adminRequestFilter, setAdminRequestFilter] = useState('all');
@@ -367,6 +369,21 @@ function App() {
   }
 
   const isAdmin = profile?.role === 'admin' && profile?.approval_status === 'approved';
+  const unreadSupportCount = isAdmin ? 0 : supportMessages.filter(item => item.sender_role === 'admin' && new Date(item.created_at).getTime() > supportLastReadAt).length;
+
+  useEffect(() => {
+    if (!session?.user?.id) { setSupportLastReadAt(0); return; }
+    try { setSupportLastReadAt(Number(localStorage.getItem(`prime-crest-support-read-${session.user.id}`) || 0)); }
+    catch { setSupportLastReadAt(0); }
+  }, [session?.user?.id]);
+
+  function openSupportChat() {
+    const readAt = Date.now();
+    setSupportLastReadAt(readAt);
+    try { if (session?.user?.id) localStorage.setItem(`prime-crest-support-read-${session.user.id}`, String(readAt)); } catch {}
+    setChatOpen(true);
+    loadSupportMessages();
+  }
   useEffect(() => {
     if (!isAdmin || !supabase) return;
     let refreshing = false;
@@ -488,7 +505,7 @@ function App() {
       <p className="drawer-label">MENU</p>
       {!session ? <><button className="drawer-link" onClick={()=>{setMode('home');setMenuOpen(false)}}>⌂ <span>Home</span></button><button className="drawer-link" onClick={()=>{setMode('register');setMenuOpen(false)}}>＋ <span>Open an account</span></button><button className="drawer-link" onClick={()=>{setMode('login');setMenuOpen(false)}}>↪ <span>Customer login</span></button><button className="drawer-link" onClick={()=>{setMode('admin-login');setMenuOpen(false)}}>▣ <span>Administrator login</span></button></> :
       isAdmin ? <><button className="drawer-link" onClick={()=>{document.getElementById('admin-dashboard')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⌂ <span>Dashboard overview</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-applications')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>▤ <span>Applications</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-funding')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>＋ <span>Fund customer</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-customers')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>♙ <span>Customer profiles</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-requests')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⇄ <span>Customer requests</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-support')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}><span className="chat-menu-icon" aria-hidden="true">▱<i></i></span> <span>Live chat support</span></button></> :
-      <><button className="drawer-link" onClick={()=>{document.querySelector('.customer-dashboard')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⌂ <span>My dashboard</span></button><button className="drawer-link" onClick={()=>{document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>▣ <span>Accounts overview</span></button><button className="drawer-link" onClick={()=>{setMessage('Investment and withdrawal services will be handled separately.');setMenuOpen(false)}}>＋ <span>Services</span></button><button className="drawer-link" onClick={()=>{document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>↔ <span>Account activity</span></button><button className="drawer-link" onClick={()=>{document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}><span className="chat-menu-icon" aria-hidden="true">▱<i></i></span> <span>Live chat support</span></button></>}
+      <><button className="drawer-link" onClick={()=>{document.querySelector('.customer-dashboard')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⌂ <span>My dashboard</span></button><button className="drawer-link" onClick={()=>{document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>▣ <span>Accounts overview</span></button><button className="drawer-link" onClick={()=>{setMessage('Investment and withdrawal services will be handled separately.');setMenuOpen(false)}}>＋ <span>Services</span></button><button className="drawer-link" onClick={()=>{document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>↔ <span>Account activity</span></button><button className="drawer-link" onClick={()=>{openSupportChat();setMenuOpen(false)}}><span className="chat-menu-icon" aria-hidden="true">▱<i></i></span> <span>Live chat support</span></button></>}
       <div className="drawer-tools">
         {session && <button className="drawer-tool" type="button" onClick={()=>{loadDashboard();setMenuOpen(false)}} disabled={busy}><span>↻</span> Refresh</button>}
         <button className="drawer-tool" type="button" onClick={()=>{setTheme(current=>current==='dark'?'light':'dark')}}><span>{theme==='dark'?'☀':'☾'}</span> {theme==='dark'?'Light mode':'Dark mode'}</button>
@@ -646,20 +663,17 @@ function App() {
         </form>
       </section>}
 
-      <section className="approved-assistance-card">
-        <div className="approved-support-icon">♧</div><div><b>Need assistance?</b><small>Our support team is here to help.</small></div>
-        <button type="button" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'})}>● Live Chat</button>
-      </section>
+
 
       <nav className="approved-bottom-nav" aria-label="Customer banking navigation">
         <button type="button" className="active" onClick={()=>document.querySelector('.customer-dashboard')?.scrollIntoView({behavior:'smooth'})}><span>⌂</span>Home</button>
         <button type="button" onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}><span>▱</span>Accounts</button>
         <button type="button" onClick={()=>setMessage('Transfer services will be added separately.')}><span>⇄</span>Transfers</button>
         <button type="button" onClick={()=>setMessage('Card services are not enabled yet.')}><span>▣</span>Cards</button>
-        <button type="button" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'})}><span>●</span>Profile</button>
+        <button type="button" onClick={openSupportChat}><span>●</span>Support</button>
       </nav>
 
-      <button type="button" className="floating-support-button" aria-label="Open live chat support" onClick={()=>document.getElementById('customer-support')?.scrollIntoView({behavior:'smooth'})}><span aria-hidden="true">▱</span><small>Live chat</small></button>
+      <button type="button" className="floating-support-button" aria-label="Open live chat support" aria-expanded={chatOpen} onClick={openSupportChat}><span aria-hidden="true">▱</span><small>Live chat</small>{unreadSupportCount>0 && <b className="support-unread-badge">{unreadSupportCount>99?'99+':unreadSupportCount}</b>}</button>
 
       <div className="customer-overview-grid">
         <article className="customer-info-card">
@@ -694,14 +708,13 @@ function App() {
         </section>
       </>}
 
-      <section className="customer-info-card customer-section support-chat-customer" id="customer-support">
-        <div className="customer-section-heading"><div><p className="eyebrow">HELP & SUPPORT</p><h2>Live chat with support</h2></div><button className="small secondary" type="button" onClick={loadSupportMessages}>Refresh</button></div>
-        <p className="customer-disclaimer">Send a message to the Prime Crest support team. Replies will appear here automatically.</p>
+      {chatOpen && <section className="customer-support-popup" id="customer-support" role="dialog" aria-label="Live chat with Prime Crest support">
+        <div className="customer-support-popup-head"><div><span className="eyebrow">HELP & SUPPORT</span><h2>Live chat</h2><small>Prime Crest support team</small></div><div className="customer-support-popup-actions"><button type="button" aria-label="Refresh messages" onClick={loadSupportMessages}>↻</button><button type="button" className="customer-support-close" aria-label="Close live chat" onClick={()=>setChatOpen(false)}>×</button></div></div>
         <div className="support-chat-messages customer-chat-messages">
           {supportMessages.map(item=><div className={item.sender_role==='admin'?'chat-bubble admin':'chat-bubble customer'} key={item.id}><small>{item.sender_role==='admin'?'Prime Crest Support':'You'} · {new Date(item.created_at).toLocaleString()}</small><p>{item.message}</p></div>)}
-          {supportMessages.length===0 && <p>No messages yet. Send us a message if you need assistance.</p>}
+          {supportMessages.length===0 && <p className="customer-chat-empty">No messages yet. Send us a message if you need assistance.</p>}
         </div><form className="support-chat-compose" onSubmit={sendSupportMessage}><input value={chatDraft} onChange={e=>setChatDraft(e.target.value)} maxLength="4000" placeholder="Type your message…" required/><button disabled={busy || !chatDraft.trim()}>Send</button></form>
-      </section>
+      </section>}
       {message && <p className="message">{message}</p>}
     </section>}
 

@@ -600,3 +600,27 @@ button{background:#62b957;color:#06130b}
   :root .approved-shortcuts .shortcut-symbol{font-size:24px}
   :root .approved-shortcuts button>span:last-child{font-size:11px}
 }
+
+
+/* Floating customer live chat: hidden until the customer opens it. */
+:root .customer-dashboard .floating-support-button{display:flex;position:fixed;right:18px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:42;align-items:center;gap:8px;padding:13px 16px;border:1px solid #b78b42;border-radius:28px;background:linear-gradient(135deg,#f0d078,#c69a42);color:#17130b;box-shadow:0 8px 26px #0004;font-weight:850}
+:root .customer-dashboard .floating-support-button>span{font-size:21px}
+:root .customer-dashboard .floating-support-button small{font-size:12px;color:#17130b}
+:root .support-unread-badge{position:absolute;top:-7px;right:-6px;display:grid;place-items:center;min-width:21px;height:21px;padding:0 5px;border:2px solid #fff;border-radius:20px;background:#d73535;color:#fff;font-size:11px;line-height:1}
+:root .customer-support-popup{position:fixed;z-index:41;right:16px;bottom:calc(140px + env(safe-area-inset-bottom));width:min(420px,calc(100vw - 24px));max-height:min(620px,calc(100dvh - 170px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #d9c18c;border-radius:20px;background:#fff;color:#242116;box-shadow:0 18px 55px #0005}
+:root .customer-support-popup-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 17px;border-bottom:1px solid #eee8de;background:#fbf8f1}
+:root .customer-support-popup-head .eyebrow{display:block;margin:0 0 4px;color:#39785a;font-size:10px;font-weight:850;letter-spacing:.16em}
+:root .customer-support-popup-head h2{margin:0;color:#242116;font-size:20px}
+:root .customer-support-popup-head small{color:#81796b}
+:root .customer-support-popup-actions{display:flex;gap:7px}
+:root .customer-support-popup-actions button{width:36px;height:36px;border:1px solid #e3dac8;border-radius:50%;background:#fff;color:#594a30;font-size:20px}
+:root .customer-support-popup-actions .customer-support-close{background:#17253a;color:#fff;border-color:#17253a;font-size:25px}
+:root .customer-support-popup .customer-chat-messages{flex:1;min-height:150px;max-height:none;padding:14px;overflow-y:auto;background:#fff}
+:root .customer-support-popup .support-chat-compose{padding:11px 12px;margin:0;border-top:1px solid #eee8de;background:#fff}
+:root .customer-support-popup .support-chat-compose input{background:#fff;color:#242116;border-color:#ded7ca}
+:root .customer-support-popup .support-chat-compose button{background:#9bd59d;color:#17351e;border:0;border-radius:10px;padding:0 16px;font-weight:800}
+:root .customer-chat-empty{color:#81796b;text-align:center;margin:auto;padding:20px}
+@media(max-width:520px){
+ :root .customer-dashboard .floating-support-button{right:14px;bottom:calc(78px + env(safe-area-inset-bottom));padding:12px 14px}
+ :root .customer-support-popup{right:12px;bottom:calc(132px + env(safe-area-inset-bottom));width:calc(100vw - 24px);max-height:min(600px,calc(100dvh - 155px));border-radius:18px}
+}
