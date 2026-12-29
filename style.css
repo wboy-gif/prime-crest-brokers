@@ -783,3 +783,18 @@ button{background:#62b957;color:#06130b}
 :root .financial-request-status.status-approved{background:#e7f5ec;color:#216b3b}
 :root .financial-request-status.status-rejected{background:#faeaea;color:#a33131}
 :root .financial-admin-note{padding:8px 10px;border-left:3px solid #b7c4d5;background:rgba(120,140,160,.08);border-radius:4px;line-height:1.45}
+
+/* Customer account request tracking */
+.account-request-history { margin-top: 18px; }
+.request-history-count { display:inline-flex; align-items:center; justify-content:center; min-width:28px; height:28px; padding:0 8px; border-radius:999px; background:var(--surface-soft,#f1f3f6); font-size:12px; font-weight:700; }
+.account-request-item { padding:15px 0; border-top:1px solid var(--border,#e6e9ee); }
+.account-request-item-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.account-request-item-top > div { display:grid; gap:4px; }
+.account-request-item-top small,.account-request-item p small,.account-request-reviewed { color:var(--muted,#77808c); font-size:12px; }
+.account-request-status { display:inline-flex; align-items:center; border-radius:999px; padding:5px 10px; font-size:11px; font-weight:700; text-transform:capitalize; background:#fff2d8; color:#946000; }
+.account-request-status.approved { background:#e4f6eb; color:#187342; }
+.account-request-status.rejected { background:#fde8e8; color:#a52b2b; }
+.account-request-amount { display:block; margin:9px 0; font-size:17px; }
+.account-request-item p { margin:6px 0; overflow-wrap:anywhere; font-size:13px; }
+.account-request-payout-note { color:var(--muted,#77808c); font-size:12px !important; }
+.account-request-reviewed { display:block; margin-top:8px; }
