@@ -758,3 +758,14 @@ button{background:#62b957;color:#06130b}
 :root .customer-promo-label{position:absolute;right:18px;top:16px;color:#f4d995;font-size:8px;font-weight:800;letter-spacing:.14em;opacity:.8}
 :root[data-theme="light"] .customer-promo-banner{background:linear-gradient(112deg,#17352f,#245449 68%,#8a682e 145%)}
 @media(max-width:520px){:root .customer-promo-banner{min-height:170px;margin:0 0 21px;padding:21px 17px;border-radius:16px}:root .customer-promo-art{position:absolute;right:-38px;bottom:-35px;width:132px;height:132px;opacity:.38}:root .customer-promo-copy{max-width:100%}:root .customer-promo-copy p{max-width:85%}:root .customer-promo-label{right:12px;top:12px;font-size:7px}}
+
+
+/* Compact, honest card-services empty state with a working support action. */
+:root .card-management-panel{min-height:0!important;height:auto!important;padding-bottom:18px}
+:root .card-management-panel .card-empty-state{min-height:0;padding:22px 18px 18px;gap:10px}
+:root .card-management-panel .card-empty-state>span{font-size:30px;line-height:1}
+:root .card-service-status{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid #e4d3a6;border-radius:20px;background:#fbf5e6;color:#8b6a2c;font-size:10px;letter-spacing:.12em}
+:root .card-management-panel .card-empty-state>b{font-size:17px;line-height:1.35}
+:root .card-management-panel .card-empty-state p{max-width:520px;margin:0;font-size:14px;line-height:1.5}
+:root .card-support-button{margin-top:5px;padding:11px 18px;border:0;border-radius:10px;background:#17253a;color:#fff;font-weight:800}
+@media(max-width:520px){:root .card-management-panel .card-empty-state{padding:17px 10px 12px}:root .card-management-panel .card-empty-state p{font-size:13px}:root .card-management-panel .card-empty-state>b{font-size:16px}}
