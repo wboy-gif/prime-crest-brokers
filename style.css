@@ -769,3 +769,9 @@ button{background:#62b957;color:#06130b}
 :root .card-management-panel .card-empty-state p{max-width:520px;margin:0;font-size:14px;line-height:1.5}
 :root .card-support-button{margin-top:5px;padding:11px 18px;border:0;border-radius:10px;background:#17253a;color:#fff;font-weight:800}
 @media(max-width:520px){:root .card-management-panel .card-empty-state{padding:17px 10px 12px}:root .card-management-panel .card-empty-state p{font-size:13px}:root .card-management-panel .card-empty-state>b{font-size:16px}}
+
+
+/* Savings goal management actions */
+:root .goal-item-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0}
+:root .goal-delete-button{padding:6px 10px;border:1px solid #dfcaca;border-radius:8px;background:transparent;color:#a23d3d;font-size:12px;font-weight:700}
+:root .goal-delete-button:disabled{opacity:.55;cursor:not-allowed}
