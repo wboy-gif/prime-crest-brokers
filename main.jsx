@@ -822,13 +822,13 @@ function App() {
       <section className="approved-quick-section">
         <div className="approved-section-title"><h2>Quick services</h2><span>›</span></div>
         <div className="customer-shortcuts approved-shortcuts" aria-label="Quick services">
-          <button type="button" onClick={()=>setMessage('Transfers between accounts are not enabled yet. Your balance has not been changed.')}><span className="shortcut-symbol">⇄</span><span>Transfer</span></button>
-          <button type="button" onClick={()=>setMessage('Bill payments are not enabled yet. No payment has been made.')}><span className="shortcut-symbol">＄</span><span>Pay Bills</span></button>
-          <button type="button" onClick={()=>setMessage('Airtime purchases are not enabled yet. No airtime has been purchased.')}><span className="shortcut-symbol">▯</span><span>Airtime</span></button>
           <button type="button" onClick={()=>openCustomerRequest('deposit')}><span className="shortcut-symbol">＋</span><span>Deposit</span></button>
           <button type="button" onClick={()=>openCustomerRequest('withdrawal')}><span className="shortcut-symbol">↗</span><span>Withdraw</span></button>
           <button type="button" onClick={()=>{setFinancialRequestForm({type:'investment',amount:'',purpose:''});setActiveFeature('investment');}}><span className="shortcut-symbol">▥</span><span>Investment</span></button>
           <button type="button" onClick={()=>{setFinancialRequestForm({type:'loan',amount:'',purpose:''});setActiveFeature('loan');}}><span className="shortcut-symbol">▤</span><span>Loan</span></button>
+          <button type="button" onClick={()=>setActiveFeature('statements')}><span className="shortcut-symbol">▤</span><span>Statements</span></button>
+          <button type="button" onClick={()=>setActiveFeature('savings')}><span className="shortcut-symbol">◎</span><span>Savings</span></button>
+          <button type="button" onClick={openSupportChat}><span className="shortcut-symbol">▱</span><span>Support</span></button>
           <button type="button" onClick={()=>setActiveFeature(activeFeature?'':'more')}><span className="shortcut-symbol">•••</span><span>More</span></button>
         </div>
       </section>
@@ -877,8 +877,8 @@ function App() {
       <nav className="approved-bottom-nav" aria-label="Customer banking navigation">
         <button type="button" className="active" onClick={()=>document.querySelector('.customer-dashboard')?.scrollIntoView({behavior:'smooth'})}><span>⌂</span>Home</button>
         <button type="button" onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}><span>▱</span>Accounts</button>
-        <button type="button" onClick={()=>setMessage('Transfer services will be added separately.')}><span>⇄</span>Transfers</button>
-        <button type="button" onClick={()=>setActiveFeature('cards')}><span>▣</span>Cards</button>
+        <button type="button" onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}><span>◷</span>Activity</button>
+        <button type="button" onClick={()=>setActiveFeature('more')}><span>▦</span>Services</button>
         <button type="button" onClick={openSupportChat}><span>●</span>Support</button>
       </nav>
 
