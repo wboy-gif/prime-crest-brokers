@@ -420,13 +420,26 @@ function App() {
 
   async function reviewFinancialRequest(requestId, status) {
     if (!isAdmin || !['approved','rejected'].includes(status)) return;
+    const selected = financialRequests.find(item => item.id === requestId);
+    if (!selected) { setMessage('Application not found. Refresh the dashboard and try again.'); return; }
+    if (status === 'approved') {
+      const action = selected.request_type === 'loan'
+        ? 'credit ' + Number(selected.amount).toLocaleString() + ' ' + selected.currency + ' to the customer account'
+        : 'deduct ' + Number(selected.amount).toLocaleString() + ' ' + selected.currency + ' from the customer balance as investment funding';
+      if (!window.confirm('Confirm approval and ' + action + '? This changes the real balance and creates a permanent ledger entry. Make sure the loan or investment terms have been agreed.')) return;
+    }
     setBusy(true); setMessage('');
     try {
-      const {error} = await supabase.rpc('admin_review_customer_financial_request',{p_request_id:requestId,p_status:status,p_admin_note:status==='approved'?'Reviewed by administrator. Approval does not itself disburse funds or create an investment contract.':'Application declined by administrator.'});
+      const note = status === 'approved'
+        ? (selected.request_type === 'loan' ? 'Loan approved and credited to the customer account.' : 'Investment approved and amount deducted from the customer account.')
+        : 'Application declined by administrator. No funds were moved.';
+      const {data,error} = await supabase.rpc('admin_review_customer_financial_request',{p_request_id:requestId,p_status:status,p_admin_note:note});
       if (error) throw error;
-      const refreshed = await supabase.from('customer_financial_requests').select('id,user_id,request_type,amount,currency,purpose,status,admin_note,created_at').order('created_at',{ascending:false}).limit(200);
-      if (!refreshed.error) setFinancialRequests(refreshed.data || []);
-      setMessage(`Application ${status}. No account balance was changed.`);
+      if (data !== true) throw new Error('This application has already been reviewed. Refresh to see its current status.');
+      await loadDashboard();
+      setMessage(status === 'approved'
+        ? (selected.request_type === 'loan' ? 'Loan approved. The customer account has been credited and the ledger updated.' : 'Investment approved. The amount has been deducted and recorded in the customer ledger.')
+        : 'Application rejected. No account balance was changed.');
     } catch(error) { setMessage(error.message || 'Application could not be reviewed.'); }
     finally { setBusy(false); }
   }
@@ -716,7 +729,7 @@ function App() {
       </section>
       <section className="panel wide" id="admin-financial-applications"><div className="section-heading"><h2>Loan & investment applications</h2><span>{financialRequests.filter(item=>item.status==='pending').length} pending</span></div>
         {financialRequests.length===0 ? <p>No loan or investment applications have been submitted.</p> : financialRequests.map(item=>{const customer=customers.find(x=>x.user_id===item.user_id);return <div className="person" key={item.id}><div><b>{item.request_type==='loan'?'Loan application':'Investment application'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{customer?.full_name || customer?.email || 'Customer'} · {item.created_at ? new Date(item.created_at).toLocaleString() : 'Date unavailable'}</small><small>{item.purpose || 'No additional details'}</small><small className={`financial-request-status status-${item.status}`}>Status: {item.status}</small>{item.admin_note && <small className="financial-admin-note">Administrator note: {item.admin_note}</small>}</div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewFinancialRequest(item.id,'approved')}>Approve</button><button className="small danger" disabled={busy} onClick={()=>reviewFinancialRequest(item.id,'rejected')}>Reject</button></div>}</div>;})}
-        <p className="hint">Approval records an administrative decision only. It does not automatically disburse a loan, deduct funds, or promise investment returns.</p>
+        <p className="hint">Approving a loan credits the customer’s account. Approving an investment deducts the approved amount from available balance. Both actions create a ledger entry. Confirm agreed terms before approving; investment approval does not guarantee returns.</p>
       </section>
       <section className="panel wide" id="admin-applications"><div className="section-heading"><h2>Pending applications</h2><span>{pending.length} awaiting review</span></div>
         {pending.length===0 ? <p>No pending applications.</p> : pending.map(x=><div className="person" key={x.user_id}>
