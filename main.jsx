@@ -655,6 +655,13 @@ function App() {
       </div>
 
     </header>
+    {session && busy && !profile && <section className="panel" role="status" aria-live="polite" style={{maxWidth:520,margin:'48px auto',textAlign:'center',padding:'48px 24px'}}>
+      <div className="bank-mark" aria-hidden="true" style={{margin:'0 auto 20px'}}><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div>
+      <p className="eyebrow">PRIME CREST BANKING</p>
+      <h2 style={{marginBottom:8}}>Welcome back{session.user?.user_metadata?.full_name ? ', ' + session.user.user_metadata.full_name.split(' ')[0] : ''}!</h2>
+      <p>Good to have you with us. We're preparing your account dashboard.</p>
+      <span className="loading-indicator" aria-hidden="true">Please wait…</span>
+    </section>}
     {menuOpen && <><button className="drawer-scrim" aria-label="Close navigation menu" onClick={()=>setMenuOpen(false)}></button><aside className="bank-drawer" aria-label="Main navigation">
       <div className="drawer-heading"><div className="bank-mark"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div><div><b>PRIME CREST BANKING</b><small>SECURE DIGITAL BANKING</small></div><button className="drawer-close" onClick={()=>setMenuOpen(false)} aria-label="Close menu">Close</button></div>
       <p className="drawer-label">MENU</p>
@@ -698,7 +705,7 @@ function App() {
           <div className="currency-preview"><span>Automatically assigned account currency</span><strong>{selectedCurrency ? `${selectedCurrency.currency_code} — ${selectedCurrency.currency_name}` : 'Select a country to see its currency'}</strong></div></>}
         <label>Email address<input type="email" required autoComplete="username" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>
         {mode !== 'forgot-password' && <><label>Password<input type="password" minLength="8" required autoComplete={mode==='register'?'new-password':'current-password'} value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label>
-        <button disabled={busy || (mode==='register' && (!form.country_code || !selectedCurrency))}>{busy?'Please wait…':mode==='register'?'Submit application':mode==='admin-login'?'Sign in to admin dashboard':'Log in'}</button></>}
+        <button disabled={busy || (mode==='register' && (!form.country_code || !selectedCurrency))}>{busy ? (mode==='login' ? 'Welcome back…' : 'Please wait…') : mode==='register' ? 'Submit application' : mode==='admin-login' ? 'Sign in to admin dashboard' : 'Log in'}</button></>}
       </form>}
       {mode==='login' && <p className="switch" onClick={()=>{setMessage('');setMode('forgot-password')}}>Forgot your password?</p>}
       {mode==='login' && <p className="switch" onClick={()=>setMode('register')}>New here? Open an account</p>}
