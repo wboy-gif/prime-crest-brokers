@@ -30,6 +30,7 @@ function App() {
   const [showBalance, setShowBalance] = useState(true);
   const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:''});
   const [menuOpen, setMenuOpen] = useState(false);
+  const [recentTransactionsOpen, setRecentTransactionsOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('prime-crest-theme') || 'light'; } catch { return 'light'; } });
 
   useEffect(() => {
@@ -609,6 +610,16 @@ function App() {
         </div>
       </div>
 
+      <section className="customer-recent-card approved-recent-card" aria-label="Recent transactions">
+        <button type="button" className="approved-recent-toggle" aria-expanded={recentTransactionsOpen} aria-controls="approved-recent-content" onClick={()=>setRecentTransactionsOpen(open=>!open)}>
+          <span>Recent transactions</span><span className={recentTransactionsOpen?'approved-recent-arrow is-open':'approved-recent-arrow'}>⌄</span>
+        </button>
+        {recentTransactionsOpen && <div id="approved-recent-content" className="approved-recent-content">
+          <div className="approved-recent-content-heading"><span>Latest account activity</span><button type="button" className="approved-view-all" onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}>View all →</button></div>
+          {transactions.length ? transactions.slice(0,3).map(t=><div className="customer-list-row" key={t.id}><div><b>{t.description || t.entry_type || t.type || 'Account transaction'}</b><small>{t.created_at ? new Date(t.created_at).toLocaleDateString() : 'Date unavailable'}</small></div><b>{t.entry_type==='credit'?'+':'−'}{Number(t.amount || 0).toLocaleString()} {account?.currency || ''}</b></div>) : <div className="approved-empty-transactions"><span>▤</span><b>No transactions yet</b><small>Your transactions will appear here</small></div>}
+        </div>}
+      </section>
+
       <section className="approved-quick-section">
         <div className="approved-section-title"><h2>Quick services</h2><span>›</span></div>
         <div className="customer-shortcuts approved-shortcuts" aria-label="Quick services">
@@ -617,6 +628,8 @@ function App() {
           <button type="button" onClick={()=>setMessage('Airtime purchases are not enabled yet. No airtime has been purchased.')}><span className="shortcut-symbol">▯</span><span>Airtime</span></button>
           <button type="button" onClick={()=>openCustomerRequest('deposit')}><span className="shortcut-symbol">＋</span><span>Deposit</span></button>
           <button type="button" onClick={()=>openCustomerRequest('withdrawal')}><span className="shortcut-symbol">↗</span><span>Withdraw</span></button>
+          <button type="button" onClick={()=>setMessage('Investment applications are not enabled yet. No money has been moved or deducted.')}><span className="shortcut-symbol">▥</span><span>Investment</span></button>
+          <button type="button" onClick={()=>setMessage('Loan applications are not enabled yet. You have not been charged.')}><span className="shortcut-symbol">▤</span><span>Loan</span></button>
           <button type="button" onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">•••</span><span>More</span></button>
         </div>
       </section>
@@ -632,11 +645,6 @@ function App() {
           <button type="submit" disabled={busy}>{busy?'Submitting…':activeMoneyAction==='withdrawal'?'Submit withdrawal request':'Submit deposit request'}</button>
         </form>
       </section>}
-
-      <section className="customer-recent-card approved-recent-card" aria-label="Recent transactions">
-        <div className="customer-section-heading"><div><h2>Recent transactions</h2></div><button type="button" className="approved-view-all" onClick={()=>document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'})}>View all →</button></div>
-        {transactions.length ? transactions.slice(0,3).map(t=><div className="customer-list-row" key={t.id}><div><b>{t.description || t.entry_type || t.type || 'Account transaction'}</b><small>{t.created_at ? new Date(t.created_at).toLocaleDateString() : 'Date unavailable'}</small></div><b>{t.entry_type==='credit'?'+':'−'}{Number(t.amount || 0).toLocaleString()} {account?.currency || ''}</b></div>) : <div className="approved-empty-transactions"><span>▤</span><b>No transactions yet</b><small>Your transactions will appear here</small></div>}
-      </section>
 
       <section className="approved-assistance-card">
         <div className="approved-support-icon">♧</div><div><b>Need assistance?</b><small>Our support team is here to help.</small></div>
