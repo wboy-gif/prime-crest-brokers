@@ -886,3 +886,11 @@ button{background:#62b957;color:#06130b}
 .brand-logo{display:block;width:auto;max-width:170px;max-height:48px;object-fit:contain}
 .drawer-brand-logo{max-width:48px;max-height:48px}
 .approved-brand-logo{width:42px;height:42px;object-fit:contain;border-radius:10px}
+
+/* Admin-configurable Prime Crest brand colours */
+:root{--brand-primary:#17283e;--brand-accent:#c5a65d}
+.top .brand,.brand-lockup .brand{color:var(--brand-primary,#17283e)}
+button:not(.secondary):not(.danger):not(.outline-light):not(.back):not(.switch):not(.text-link){background:var(--brand-accent,#c5a65d);color:var(--brand-primary,#17283e)}
+.hero:not(.hero-showcase){background:linear-gradient(120deg,var(--brand-primary,#17283e),color-mix(in srgb,var(--brand-primary,#17283e) 78%,#ffffff));}
+.hero .eyebrow,.customer-dashboard-head .eyebrow,.customer-section-heading .eyebrow{color:var(--brand-accent,#c5a65d)}
+.brand-logo{border-radius:6px}
