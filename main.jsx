@@ -28,6 +28,7 @@ function App() {
   const [countryEdits, setCountryEdits] = useState({});
   const [accountRequests, setAccountRequests] = useState([]);
   const [adminRequests, setAdminRequests] = useState([]);
+  const [adminNotifications, setAdminNotifications] = useState([]);
   const [supportMessages, setSupportMessages] = useState([]);
   const [chatOpen, setChatOpen] = useState(false);
   const [supportLastReadAt, setSupportLastReadAt] = useState(0);
@@ -97,6 +98,8 @@ function App() {
       if (q.error) setMessage(q.error.message); else setPending(q.data || []);
       const requestsResult = await supabase.from('account_requests').select('id,user_id,account_id,request_type,amount,currency,status,customer_note,admin_note,created_at').order('created_at',{ascending:false}).limit(200);
       const productRequestsResult = await supabase.from('customer_financial_requests').select('id,user_id,request_type,amount,currency,purpose,status,admin_note,created_at').order('created_at',{ascending:false}).limit(200);
+      const notificationsResult = await supabase.from('app_notifications').select('id,event_type,title,body,related_id,created_at,read_at').order('created_at',{ascending:false}).limit(100);
+      if (!notificationsResult.error) setAdminNotifications(notificationsResult.data || []);
       if (!productRequestsResult.error) setFinancialRequests(productRequestsResult.data || []);
       if (requestsResult.error) setMessage('Customer data loaded, but account requests could not be read: ' + requestsResult.error.message);
       else setAdminRequests(requestsResult.data || []);
@@ -322,6 +325,9 @@ function App() {
 
   async function reviewAccountRequest(requestId, status) {
     if (!supabase) return;
+    const selectedRequest = adminRequests.find(item => item.id === requestId);
+    if (status === 'approved' && selectedRequest?.request_type === 'deposit' && !window.confirm(`Have you independently verified that ${Number(selectedRequest.amount).toLocaleString()} ${selectedRequest.currency} has actually been received? Approving will credit the customer's account and create a ledger entry.`)) return;
+    if (status === 'approved' && selectedRequest?.request_type === 'withdrawal' && !window.confirm('Have you reviewed this withdrawal and confirmed that the payout will be completed separately? Approval records the review; the external payout must still be sent manually.')) return;
     setBusy(true); setMessage('');
     try {
       // Refresh the login token immediately before the protected server request.
@@ -399,7 +405,7 @@ function App() {
     if (!isAdmin || !['approved','rejected'].includes(status)) return;
     setBusy(true); setMessage('');
     try {
-      const {error} = await supabase.from('customer_financial_requests').update({status,admin_note:status==='approved'?'Reviewed by administrator. Approval does not itself disburse funds or create an investment contract.':'Application declined by administrator.'}).eq('id',requestId).eq('status','pending');
+      const {error} = await supabase.rpc('admin_review_customer_financial_request',{p_request_id:requestId,p_status:status,p_admin_note:status==='approved'?'Reviewed by administrator. Approval does not itself disburse funds or create an investment contract.':'Application declined by administrator.'});
       if (error) throw error;
       const refreshed = await supabase.from('customer_financial_requests').select('id,user_id,request_type,amount,currency,purpose,status,admin_note,created_at').order('created_at',{ascending:false}).limit(200);
       if (!refreshed.error) setFinancialRequests(refreshed.data || []);
@@ -527,6 +533,12 @@ function App() {
   useEffect(() => {
     if (!isAdmin || !supabase) return;
     const refreshRequests = async () => {
+      const [notificationResult, financialResult] = await Promise.all([
+        supabase.from('app_notifications').select('id,event_type,title,body,related_id,created_at,read_at').order('created_at',{ascending:false}).limit(100),
+        supabase.from('customer_financial_requests').select('id,user_id,request_type,amount,currency,purpose,status,admin_note,created_at').order('created_at',{ascending:false}).limit(200)
+      ]);
+      if (!notificationResult.error) setAdminNotifications(notificationResult.data || []);
+      if (!financialResult.error) setFinancialRequests(financialResult.data || []);
       const { data, error } = await supabase.from('account_requests')
         .select('id,user_id,account_id,request_type,amount,currency,status,customer_note,admin_note,created_at')
         .order('created_at',{ascending:false}).limit(200);
@@ -679,7 +691,10 @@ function App() {
 
     {session && mode !== 'reset-password' && profile && isAdmin && <section className="dashboard" id="admin-dashboard">
       <div className="dashboard-head"><div><p className="eyebrow">SECURE ADMINISTRATION</p><h1>Admin dashboard</h1><p>Welcome back · {session.user.email}</p></div><span className="admin-secure-label">● Secure session</span></div>
-      <div className="stats"><article><small>PENDING APPLICATIONS</small><strong>{pending.length}</strong></article><article><small>REGISTERED PROFILES LOADED</small><strong>{customers.length}</strong></article><article><small>ADMIN ACCESS</small><strong>Approved</strong></article></div>
+      <div className="stats"><article><small>PENDING APPLICATIONS</small><strong>{pending.length}</strong></article><article><small>REGISTERED PROFILES LOADED</small><strong>{customers.length}</strong></article><article><small>UNREAD NOTIFICATIONS</small><strong>{adminNotifications.filter(item=>!item.read_at).length}</strong></article></div>
+      <section className="panel wide" id="admin-notifications"><div className="section-heading"><h2>Admin notifications</h2><span>{adminNotifications.filter(item=>!item.read_at).length} unread</span></div>
+        {adminNotifications.length===0 ? <p>No new notifications. New customer requests and support messages will appear here.</p> : adminNotifications.map(item=><div className="person" key={item.id}><div><b>{item.title}</b><small>{item.body}</small><small>{new Date(item.created_at).toLocaleString()}</small></div>{!item.read_at && <button type="button" className="small secondary" disabled={busy} onClick={async()=>{const {error}=await supabase.from('app_notifications').update({read_at:new Date().toISOString()}).eq('id',item.id);if(error)setMessage(error.message);else setAdminNotifications(rows=>rows.map(row=>row.id===item.id?{...row,read_at:new Date().toISOString()}:row));}}>Mark read</button>}</div>)}
+      </section>
       <section className="panel wide" id="admin-financial-applications"><div className="section-heading"><h2>Loan & investment applications</h2><span>{financialRequests.filter(item=>item.status==='pending').length} pending</span></div>
         {financialRequests.length===0 ? <p>No loan or investment applications have been submitted.</p> : financialRequests.map(item=>{const customer=customers.find(x=>x.user_id===item.user_id);return <div className="person" key={item.id}><div><b>{item.request_type==='loan'?'Loan application':'Investment application'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{customer?.full_name || customer?.email || 'Customer'} · {item.created_at ? new Date(item.created_at).toLocaleString() : 'Date unavailable'}</small><small>{item.purpose || 'No additional details'} · Status: {item.status}</small></div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewFinancialRequest(item.id,'approved')}>Approve</button><button className="small danger" disabled={busy} onClick={()=>reviewFinancialRequest(item.id,'rejected')}>Reject</button></div>}</div>;})}
         <p className="hint">Approval records an administrative decision only. It does not automatically disburse a loan, deduct funds, or promise investment returns.</p>
