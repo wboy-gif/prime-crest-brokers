@@ -15,6 +15,13 @@ function App() {
   const [selectedCurrency, setSelectedCurrency] = useState(null);
   const [account, setAccount] = useState(null);
   const [transactions, setTransactions] = useState([]);
+  const [allTransactions, setAllTransactions] = useState([]);
+  const [savingsGoals, setSavingsGoals] = useState([]);
+  const [goalForm, setGoalForm] = useState({title:'',target_amount:'',target_date:''});
+  const [goalProgressDraft, setGoalProgressDraft] = useState({});
+  const [financialRequests, setFinancialRequests] = useState([]);
+  const [financialRequestForm, setFinancialRequestForm] = useState({type:'investment',amount:'',purpose:''});
+  const [activeFeature, setActiveFeature] = useState('');
   const [pending, setPending] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [customerSearch, setCustomerSearch] = useState('');
@@ -89,6 +96,8 @@ function App() {
       ]);
       if (q.error) setMessage(q.error.message); else setPending(q.data || []);
       const requestsResult = await supabase.from('account_requests').select('id,user_id,account_id,request_type,amount,currency,status,customer_note,admin_note,created_at').order('created_at',{ascending:false}).limit(200);
+      const productRequestsResult = await supabase.from('customer_financial_requests').select('id,user_id,request_type,amount,currency,purpose,status,admin_note,created_at').order('created_at',{ascending:false}).limit(200);
+      if (!productRequestsResult.error) setFinancialRequests(productRequestsResult.data || []);
       if (requestsResult.error) setMessage('Customer data loaded, but account requests could not be read: ' + requestsResult.error.message);
       else setAdminRequests(requestsResult.data || []);
       if (c.error) setMessage(c.error.message);
@@ -125,8 +134,14 @@ function App() {
       if (!a.error) {
         setAccount(a.data);
         if (a.data) {
-          const tx = await supabase.from('account_ledger_entries').select('*').eq('account_id',a.data.id).order('created_at',{ascending:false}).limit(10);
-          if (!tx.error) setTransactions(tx.data || []); else setMessage('Account loaded, but transaction history could not be loaded: ' + tx.error.message);
+          const tx = await supabase.from('account_ledger_entries').select('*').eq('account_id',a.data.id).order('created_at',{ascending:false}).limit(500);
+          if (!tx.error) { setAllTransactions(tx.data || []); setTransactions((tx.data || []).slice(0,10)); } else setMessage('Account loaded, but transaction history could not be loaded: ' + tx.error.message);
+          const [goalsResult, productRequests] = await Promise.all([
+            supabase.from('customer_savings_goals').select('id,title,target_amount,saved_amount,target_date,status,created_at').eq('user_id',uid).order('created_at',{ascending:false}),
+            supabase.from('customer_financial_requests').select('id,request_type,amount,currency,purpose,status,admin_note,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(50)
+          ]);
+          if (!goalsResult.error) setSavingsGoals(goalsResult.data || []); else setMessage('Savings goals need the latest database setup before they can be loaded.');
+          if (!productRequests.error) setFinancialRequests(productRequests.data || []); else setMessage('Loan and investment applications need the latest database setup before they can be loaded.');
           const requestRows = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',a.data.id).order('created_at',{ascending:false}).limit(50);
           if (!requestRows.error) setAccountRequests(requestRows.data || []); else setMessage('Account loaded, but request history is unavailable: ' + requestRows.error.message);
           await loadSupportMessages();
@@ -334,6 +349,88 @@ function App() {
     }
   }
 
+  async function createSavingsGoal(e) {
+    e.preventDefault();
+    const target = Number(goalForm.target_amount);
+    if (!session || !account || !goalForm.title.trim() || !Number.isFinite(target) || target <= 0) { setMessage('Enter a goal name and a target amount greater than zero.'); return; }
+    setBusy(true); setMessage('');
+    try {
+      const {error} = await supabase.from('customer_savings_goals').insert({user_id:session.user.id,title:goalForm.title.trim(),target_amount:target,target_date:goalForm.target_date || null});
+      if (error) throw error;
+      setGoalForm({title:'',target_amount:'',target_date:''});
+      const refreshed = await supabase.from('customer_savings_goals').select('id,title,target_amount,saved_amount,target_date,status,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false});
+      if (!refreshed.error) setSavingsGoals(refreshed.data || []);
+      setMessage('Savings goal created. This tracker does not move money or change your account balance.');
+    } catch(error) { setMessage(error.message || 'Savings goal could not be created.'); }
+    finally { setBusy(false); }
+  }
+
+  async function updateSavingsProgress(goal) {
+    const saved = Number(goalProgressDraft[goal.id]);
+    if (!Number.isFinite(saved) || saved < 0 || saved > Number(goal.target_amount)) { setMessage('Enter a tracked savings amount between zero and the target amount.'); return; }
+    setBusy(true); setMessage('');
+    try {
+      const {error} = await supabase.from('customer_savings_goals').update({saved_amount:saved,status:saved>=Number(goal.target_amount)?'completed':'active'}).eq('id',goal.id).eq('user_id',session.user.id);
+      if (error) throw error;
+      const refreshed = await supabase.from('customer_savings_goals').select('id,title,target_amount,saved_amount,target_date,status,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false});
+      if (!refreshed.error) setSavingsGoals(refreshed.data || []);
+      setMessage('Savings tracker updated. This is a manual progress record and has not moved money.');
+    } catch(error) { setMessage(error.message || 'Savings progress could not be updated.'); }
+    finally { setBusy(false); }
+  }
+
+  async function submitFinancialRequest(e) {
+    e.preventDefault();
+    const amount = Number(financialRequestForm.amount);
+    if (!account || account.status !== 'active' || !Number.isFinite(amount) || amount <= 0 || amount > 1000000000) { setMessage('Enter a valid amount and make sure your account is active.'); return; }
+    setBusy(true); setMessage('');
+    try {
+      const {error} = await supabase.from('customer_financial_requests').insert({user_id:session.user.id,account_id:account.id,request_type:financialRequestForm.type,amount,currency:account.currency,purpose:financialRequestForm.purpose.trim() || null});
+      if (error) throw error;
+      setFinancialRequestForm({type:financialRequestForm.type,amount:'',purpose:''});
+      const refreshed = await supabase.from('customer_financial_requests').select('id,request_type,amount,currency,purpose,status,admin_note,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false}).limit(50);
+      if (!refreshed.error) setFinancialRequests(refreshed.data || []);
+      setMessage(`${financialRequestForm.type==='loan'?'Loan':'Investment'} application submitted for administrator review. No funds have been deducted or credited.`);
+    } catch(error) { setMessage(error.message || 'Your application could not be submitted. Run the latest Supabase setup if this feature is not available yet.'); }
+    finally { setBusy(false); }
+  }
+
+  async function reviewFinancialRequest(requestId, status) {
+    if (!isAdmin || !['approved','rejected'].includes(status)) return;
+    setBusy(true); setMessage('');
+    try {
+      const {error} = await supabase.from('customer_financial_requests').update({status,admin_note:status==='approved'?'Reviewed by administrator. Approval does not itself disburse funds or create an investment contract.':'Application declined by administrator.'}).eq('id',requestId).eq('status','pending');
+      if (error) throw error;
+      const refreshed = await supabase.from('customer_financial_requests').select('id,user_id,request_type,amount,currency,purpose,status,admin_note,created_at').order('created_at',{ascending:false}).limit(200);
+      if (!refreshed.error) setFinancialRequests(refreshed.data || []);
+      setMessage(`Application ${status}. No account balance was changed.`);
+    } catch(error) { setMessage(error.message || 'Application could not be reviewed.'); }
+    finally { setBusy(false); }
+  }
+
+  function downloadStatement() {
+    const rows = allTransactions || [];
+    if (!rows.length) { setMessage('There are no recorded transactions to include in a statement yet.'); return; }
+    const headers = ['Date','Description','Type','Amount','Currency','Reference'];
+    const csv = [headers,...rows.map(t=>[t.created_at || '',t.description || '',t.entry_type || t.type || '',t.amount ?? '',account?.currency || '',t.reference || t.id || ''])]
+      .map(row=>row.map(value=>'"'+String(value ?? '').replace(/"/g,'""')+'"').join(',')).join('\\n');
+    const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob); const link = document.createElement('a');
+    link.href=url; link.download=`prime-crest-statement-${new Date().toISOString().slice(0,10)}.csv`; link.click(); URL.revokeObjectURL(url);
+    setMessage('Your statement download has started.');
+  }
+
+  async function changePassword(e) {
+    e.preventDefault();
+    const formElement = e.currentTarget;
+    const password = formElement.elements.newPassword.value;
+    if (password.length < 8) { setMessage('Use at least 8 characters for your new password.'); return; }
+    setBusy(true); setMessage('');
+    try { const {error} = await supabase.auth.updateUser({password}); if (error) throw error; formElement.reset(); setMessage('Your password has been updated.'); }
+    catch(error) { setMessage(error.message || 'Password could not be updated.'); }
+    finally { setBusy(false); }
+  }
+
   async function loadSupportMessages() {
     if (!supabase || !session) return;
     const admin = profile?.role === 'admin' && profile?.approval_status === 'approved';
@@ -459,12 +556,19 @@ function App() {
         }
         const [requestResult, transactionResult] = await Promise.all([
           supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',currentAccount.id).order('created_at',{ascending:false}).limit(50),
-          supabase.from('account_ledger_entries').select('*').eq('account_id',currentAccount.id).order('created_at',{ascending:false}).limit(10)
+          supabase.from('account_ledger_entries').select('*').eq('account_id',currentAccount.id).order('created_at',{ascending:false}).limit(500)
         ]);
         if (requestResult.error) throw requestResult.error;
         if (transactionResult.error) throw transactionResult.error;
         setAccountRequests(requestResult.data || []);
-        setTransactions(transactionResult.data || []);
+        setAllTransactions(transactionResult.data || []);
+        setTransactions((transactionResult.data || []).slice(0,10));
+        const [goalsResult, productRequests] = await Promise.all([
+          supabase.from('customer_savings_goals').select('id,title,target_amount,saved_amount,target_date,status,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false}),
+          supabase.from('customer_financial_requests').select('id,request_type,amount,currency,purpose,status,admin_note,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false}).limit(50)
+        ]);
+        if (!goalsResult.error) setSavingsGoals(goalsResult.data || []);
+        if (!productRequests.error) setFinancialRequests(productRequests.data || []);
       } catch (error) {
         setMessage('Account information could not be refreshed: ' + (error.message || 'Please try again.'));
       } finally {
@@ -476,6 +580,13 @@ function App() {
     return () => clearInterval(timer);
   }, [session, profile, isAdmin]);
 
+  const nowForActivity = new Date();
+  const monthlyActivity = Array.from({length:6},(_,index)=>{
+    const monthDate = new Date(nowForActivity.getFullYear(),nowForActivity.getMonth()-(5-index),1);
+    const monthRows = allTransactions.filter(item=>{const d=new Date(item.created_at);return d.getFullYear()===monthDate.getFullYear()&&d.getMonth()===monthDate.getMonth();});
+    return {label:monthDate.toLocaleDateString(undefined,{month:'short'}),income:monthRows.filter(item=>String(item.entry_type||item.type||'').toLowerCase()==='credit').reduce((sum,item)=>sum+Number(item.amount||0),0),spending:monthRows.filter(item=>String(item.entry_type||item.type||'').toLowerCase()==='debit').reduce((sum,item)=>sum+Number(item.amount||0),0)};
+  });
+  const monthlyMaximum = Math.max(1,...monthlyActivity.flatMap(item=>[item.income,item.spending]));
   const filteredCustomers = customers.filter(customer => {
     const query = customerSearch.trim().toLowerCase();
     if (!query) return true;
@@ -569,6 +680,10 @@ function App() {
     {session && mode !== 'reset-password' && profile && isAdmin && <section className="dashboard" id="admin-dashboard">
       <div className="dashboard-head"><div><p className="eyebrow">SECURE ADMINISTRATION</p><h1>Admin dashboard</h1><p>Welcome back · {session.user.email}</p></div><span className="admin-secure-label">● Secure session</span></div>
       <div className="stats"><article><small>PENDING APPLICATIONS</small><strong>{pending.length}</strong></article><article><small>REGISTERED PROFILES LOADED</small><strong>{customers.length}</strong></article><article><small>ADMIN ACCESS</small><strong>Approved</strong></article></div>
+      <section className="panel wide" id="admin-financial-applications"><div className="section-heading"><h2>Loan & investment applications</h2><span>{financialRequests.filter(item=>item.status==='pending').length} pending</span></div>
+        {financialRequests.length===0 ? <p>No loan or investment applications have been submitted.</p> : financialRequests.map(item=>{const customer=customers.find(x=>x.user_id===item.user_id);return <div className="person" key={item.id}><div><b>{item.request_type==='loan'?'Loan application':'Investment application'} · {Number(item.amount).toLocaleString()} {item.currency}</b><small>{customer?.full_name || customer?.email || 'Customer'} · {item.created_at ? new Date(item.created_at).toLocaleString() : 'Date unavailable'}</small><small>{item.purpose || 'No additional details'} · Status: {item.status}</small></div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewFinancialRequest(item.id,'approved')}>Approve</button><button className="small danger" disabled={busy} onClick={()=>reviewFinancialRequest(item.id,'rejected')}>Reject</button></div>}</div>;})}
+        <p className="hint">Approval records an administrative decision only. It does not automatically disburse a loan, deduct funds, or promise investment returns.</p>
+      </section>
       <section className="panel wide" id="admin-applications"><div className="section-heading"><h2>Pending applications</h2><span>{pending.length} awaiting review</span></div>
         {pending.length===0 ? <p>No pending applications.</p> : pending.map(x=><div className="person" key={x.user_id}>
           <div><b>{x.full_name || 'Name not provided'}</b><small>{x.email} · {x.phone || 'No phone provided'}</small><small>Country: {countries.find(country => country.country_code === x.country_code)?.country_name || x.country_code || 'Not selected'}</small><small>Applied: {x.created_at ? new Date(x.created_at).toLocaleDateString() : 'Date unavailable'}</small></div>
@@ -645,11 +760,13 @@ function App() {
           <button type="button" onClick={()=>setMessage('Airtime purchases are not enabled yet. No airtime has been purchased.')}><span className="shortcut-symbol">▯</span><span>Airtime</span></button>
           <button type="button" onClick={()=>openCustomerRequest('deposit')}><span className="shortcut-symbol">＋</span><span>Deposit</span></button>
           <button type="button" onClick={()=>openCustomerRequest('withdrawal')}><span className="shortcut-symbol">↗</span><span>Withdraw</span></button>
-          <button type="button" onClick={()=>setMessage('Investment applications are not enabled yet. No money has been moved or deducted.')}><span className="shortcut-symbol">▥</span><span>Investment</span></button>
-          <button type="button" onClick={()=>setMessage('Loan applications are not enabled yet. You have not been charged.')}><span className="shortcut-symbol">▤</span><span>Loan</span></button>
-          <button type="button" onClick={()=>document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'})}><span className="shortcut-symbol">•••</span><span>More</span></button>
+          <button type="button" onClick={()=>{setFinancialRequestForm({type:'investment',amount:'',purpose:''});setActiveFeature('investment');}}><span className="shortcut-symbol">▥</span><span>Investment</span></button>
+          <button type="button" onClick={()=>{setFinancialRequestForm({type:'loan',amount:'',purpose:''});setActiveFeature('loan');}}><span className="shortcut-symbol">▤</span><span>Loan</span></button>
+          <button type="button" onClick={()=>setActiveFeature(activeFeature?'':'more')}><span className="shortcut-symbol">•••</span><span>More</span></button>
         </div>
       </section>
+
+      {['loan','investment'].includes(activeFeature) && <section className="customer-info-card customer-section feature-panel" id="financial-application-panel"><div className="customer-section-heading"><div><p className="eyebrow">CUSTOMER APPLICATION</p><h2>{activeFeature==='loan'?'Loan application':'Investment application'}</h2></div><button type="button" className="small secondary" onClick={()=>setActiveFeature('')}>✕</button></div><p className="customer-disclaimer">This is an application for review, not an approved loan or investment contract. No money is deducted or credited when you submit it. Rates, terms and outcomes must be confirmed separately in writing.</p><form className="request-form" onSubmit={submitFinancialRequest}><label>Amount ({account?.currency || '—'})<input type="number" min="0.01" step="0.01" required value={financialRequestForm.amount} onChange={e=>setFinancialRequestForm(v=>({...v,amount:e.target.value}))} placeholder="Enter requested amount"/></label><label>Purpose / details<textarea rows="3" maxLength="1000" value={financialRequestForm.purpose} onChange={e=>setFinancialRequestForm(v=>({...v,purpose:e.target.value}))} placeholder={activeFeature==='loan'?'Explain what the loan is for':'Tell us what you would like to invest in'}/></label><button disabled={busy}>{busy?'Submitting…':`Submit ${activeFeature} application`}</button></form></section>}
 
       {['deposit','withdrawal'].includes(activeMoneyAction) && <section className="customer-info-card customer-section move-money-panel" id="customer-request-panel">
         <div className="customer-section-heading">
@@ -674,6 +791,20 @@ function App() {
       </nav>
 
       <button type="button" className="floating-support-button" aria-label="Open live chat support" aria-expanded={chatOpen} onClick={openSupportChat}><span aria-hidden="true">▱</span><small>Live chat</small>{unreadSupportCount>0 && <b className="support-unread-badge">{unreadSupportCount>99?'99+':unreadSupportCount}</b>}</button>
+
+      {activeFeature==='more' && <section className="customer-info-card customer-section feature-panel"><div className="customer-section-heading"><h2>More banking services</h2><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div><div className="feature-shortcuts"><button onClick={()=>setActiveFeature('notifications')}>Notifications</button><button onClick={()=>setActiveFeature('overview')}>Financial overview</button><button onClick={()=>setActiveFeature('savings')}>Savings goals</button><button onClick={()=>setActiveFeature('statements')}>Statements</button><button onClick={()=>setActiveFeature('cards')}>Cards</button><button onClick={()=>setActiveFeature('security')}>Profile & security</button></div></section>}
+
+      {activeFeature==='notifications' && <section className="customer-info-card customer-section feature-panel"><div className="customer-section-heading"><div><p className="eyebrow">ACCOUNT UPDATES</p><h2>Notifications centre</h2></div><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div>{[...accountRequests.map(x=>({id:`ar-${x.id}`,date:x.created_at,title:`${x.request_type==='withdrawal'?'Withdrawal':'Deposit'} request ${x.status}`,detail:`${Number(x.amount).toLocaleString()} ${x.currency}`})),...financialRequests.map(x=>({id:`fr-${x.id}`,date:x.created_at,title:`${x.request_type} application ${x.status}`,detail:`${Number(x.amount).toLocaleString()} ${x.currency}`})),...supportMessages.filter(x=>x.sender_role==='admin').map(x=>({id:`sm-${x.id}`,date:x.created_at,title:'New support reply',detail:x.message})),...transactions.map(x=>({id:`tx-${x.id}`,date:x.created_at,title:x.description || (x.entry_type==='credit'?'Account credit':'Account debit'),detail:`${Number(x.amount||0).toLocaleString()} ${account?.currency||''}`}))].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,30).map(x=><div className="customer-list-row" key={x.id}><div><b>{x.title}</b><small>{x.detail}</small></div><small>{x.date?new Date(x.date).toLocaleString():''}</small></div>)}{!accountRequests.length&&!financialRequests.length&&!supportMessages.length&&!transactions.length&&<p>No account notifications yet. New account activity and support replies will appear here.</p>}</section>}
+
+      {activeFeature==='overview' && <section className="customer-info-card customer-section feature-panel"><div className="customer-section-heading"><div><p className="eyebrow">YOUR MONEY</p><h2>Financial overview</h2></div><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div><p className="customer-disclaimer">Monthly totals are calculated from recorded ledger entries only. Credits are shown as income and debits as spending.</p><div className="monthly-chart-legend"><span><i className="income-dot"/>Income</span><span><i className="spending-dot"/>Spending</span></div><div className="monthly-chart">{monthlyActivity.map(item=><div className="monthly-chart-column" key={item.label}><div className="monthly-chart-bars"><span className="income-bar" title={`Income ${item.income}`} style={{height:`${Math.max(2,item.income/monthlyMaximum*100)}%`}}/><span className="spending-bar" title={`Spending ${item.spending}`} style={{height:`${Math.max(2,item.spending/monthlyMaximum*100)}%`}}/></div><small>{item.label}</small></div>)}</div><div className="monthly-chart-totals"><div><small>Recorded income</small><b>{monthlyActivity.reduce((sum,item)=>sum+item.income,0).toLocaleString()} {account?.currency||''}</b></div><div><small>Recorded spending</small><b>{monthlyActivity.reduce((sum,item)=>sum+item.spending,0).toLocaleString()} {account?.currency||''}</b></div></div></section>}
+
+      {activeFeature==='savings' && <section className="customer-info-card customer-section feature-panel"><div className="customer-section-heading"><div><p className="eyebrow">PLAN AHEAD</p><h2>Savings goals</h2></div><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div><p className="customer-disclaimer">Set a target and track progress. Creating a goal does not transfer money or change your balance.</p><form className="request-form" onSubmit={createSavingsGoal}><label>Goal name<input required maxLength="80" value={goalForm.title} onChange={e=>setGoalForm(v=>({...v,title:e.target.value}))} placeholder="e.g. Emergency fund"/></label><label>Target amount ({account?.currency||'—'})<input required type="number" min="0.01" step="0.01" value={goalForm.target_amount} onChange={e=>setGoalForm(v=>({...v,target_amount:e.target.value}))} placeholder="Enter target amount"/></label><label>Target date (optional)<input type="date" value={goalForm.target_date} onChange={e=>setGoalForm(v=>({...v,target_date:e.target.value}))}/></label><button disabled={busy}>{busy?'Saving…':'Create savings goal'}</button></form>{savingsGoals.map(goal=><div className="goal-item" key={goal.id}><div className="section-heading"><b>{goal.title}</b><small>{Number(goal.saved_amount||0).toLocaleString()} / {Number(goal.target_amount).toLocaleString()} {account?.currency||''}</small></div><div className="goal-track"><span style={{width:`${Math.min(100,Math.max(0,(Number(goal.saved_amount||0)/Number(goal.target_amount))*100))}%`}}/></div><small>{goal.target_date?`Target date ${new Date(goal.target_date).toLocaleDateString()}`:'No target date set'} · {goal.status}</small><div className="goal-progress-form"><input aria-label={`Tracked amount for ${goal.title}`} type="number" min="0" max={goal.target_amount} step="0.01" placeholder="Update tracked amount" value={goalProgressDraft[goal.id]??goal.saved_amount??0} onChange={e=>setGoalProgressDraft(v=>({...v,[goal.id]:e.target.value}))}/><button type="button" className="small" disabled={busy} onClick={()=>updateSavingsProgress(goal)}>Update tracker</button></div></div>)}{!savingsGoals.length&&<p>No savings goals yet. Create your first target above.</p>}</section>}
+
+      {activeFeature==='statements' && <section className="customer-info-card customer-section feature-panel"><div className="customer-section-heading"><div><p className="eyebrow">DOCUMENTS</p><h2>Statements & history</h2></div><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div><p>Download a CSV statement of the latest recorded account transactions. It includes only transactions returned by the account ledger.</p><div className="statement-summary"><b>{allTransactions.length}</b><small>Recorded ledger entries available</small></div><button type="button" onClick={downloadStatement} disabled={!allTransactions.length}>Download account statement (CSV)</button></section>}
+
+      {activeFeature==='cards' && <section className="customer-info-card customer-section feature-panel"><div className="customer-section-heading"><div><p className="eyebrow">PAYMENT CARDS</p><h2>Card management</h2></div><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div><div className="card-empty-state"><span>▣</span><b>No payment card is linked to this account</b><p>When a supported card is issued and connected to Prime Crest Banking, its details and available controls will appear here. Card freezing and spending controls are not available until a card provider is integrated.</p></div></section>}
+
+      {activeFeature==='security' && <section className="customer-info-card customer-section feature-panel"><div className="customer-section-heading"><div><p className="eyebrow">ACCOUNT PROTECTION</p><h2>Profile & security</h2></div><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div><div className="customer-account-details"><div><small>Full name</small><b>{profile.full_name||'Not provided'}</b></div><div><small>Email</small><b>{session.user.email}</b></div><div><small>Phone</small><b>{profile.phone||'Not provided'}</b></div><div><small>Account verification</small><b>{profile.approval_status}</b></div></div><form className="request-form security-password-form" onSubmit={changePassword}><label>New password<input name="newPassword" type="password" minLength="8" autoComplete="new-password" required placeholder="At least 8 characters"/></label><button disabled={busy}>{busy?'Updating…':'Update password'}</button></form><button className="secondary" type="button" onClick={logout}>Sign out of this device</button></section>}
 
       <div className="customer-overview-grid">
         <article className="customer-info-card">
