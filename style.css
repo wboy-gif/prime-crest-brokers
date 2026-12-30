@@ -901,3 +901,7 @@ button:not(.secondary):not(.danger):not(.outline-light):not(.back):not(.switch):
 :root .withdrawal-admin-code input{width:100%;min-width:0;padding:10px;border:1px solid #d8d2c6;border-radius:8px;background:#fff;color:#17283e;font:inherit}
 :root .withdrawal-admin-code>small{color:#73766f;font-size:11px;line-height:1.45}
 @media(max-width:520px){:root .withdrawal-admin-code{padding:10px}:root .withdrawal-admin-code .actions{flex-wrap:wrap}}
+
+
+/* Admin-only one-time withdrawal code handoff */
+.withdrawal-issued-code{display:grid;gap:8px;margin:10px 0;padding:12px;border:1px solid #315044;border-radius:10px;background:#0c211e}.withdrawal-issued-code span{font-size:11px;color:#a5b4c8}.withdrawal-issued-code strong{font-size:20px;letter-spacing:.16em;color:#91d88a;overflow-wrap:anywhere}.withdrawal-issued-code button{justify-self:start}
