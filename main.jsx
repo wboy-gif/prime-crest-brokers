@@ -843,7 +843,7 @@ function App() {
       <div className="notice"><b>Setup required</b><br/>Add the Supabase project URL and publishable key in Vercel environment variables before registration and login can work.</div>
     </section><footer>© Prime Crest Banking · Website platform</footer></main>;
 
-  if (authorizationRequestId && !isAdmin) {
+  if (authorizationRequestId) {
     const request = accountRequests.find(item => item.id === authorizationRequestId) || {};
     const stages = customerWithdrawalStages.filter(item => item.request_id === authorizationRequestId).sort((a,b)=>a.stage_number-b.stage_number);
     const stage = stages.find(item => item.status !== 'approved');
