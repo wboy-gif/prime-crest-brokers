@@ -5,6 +5,14 @@
 -- Stop creating twelve stage rows for every new withdrawal.
 DROP TRIGGER IF EXISTS account_requests_create_withdrawal_stages ON public.account_requests;
 
+-- Existing pending withdrawals that predate the single-code trigger must also require one code.
+SELECT set_config('primecrest.allow_withdrawal_authorization_update', 'true', true);
+UPDATE public.account_requests
+SET authorization_status = 'required'
+WHERE request_type = 'withdrawal'
+  AND status = 'pending'
+  AND authorization_status = 'not_required';
+
 -- The single-code workflow uses NULL expiry for codes that do not expire.
 ALTER TABLE public.withdrawal_authorization_codes
   ALTER COLUMN expires_at DROP NOT NULL;
