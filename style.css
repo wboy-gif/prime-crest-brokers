@@ -1227,3 +1227,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid #d4b96855!important;bo
 .auth-page,.login-page,.register-page{background:linear-gradient(160deg,#fffefa,#f3efe5)!important}.auth-card button,.login-page button,.register-page button{background:linear-gradient(135deg,#e1cb82,#b98d2e)!important;color:#302714!important}
 footer{background:#fffefa!important;color:#827d70!important;border-top:1px solid #e8e0ce!important}
 @media(max-width:700px){.shell,.customer-dashboard{background:var(--pc-ivory)!important}.customer-info-card{background:#fffefa!important}.admin-control-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Sequential withdrawal verification */
+.withdrawal-current-stage,.withdrawal-stage-admin{display:grid;gap:12px;margin-top:14px;padding:16px;border:1px solid #e5d9bd;border-radius:14px;background:#fffdf8;color:#403522}
+.withdrawal-current-stage h3{margin:4px 0;color:#6f5420}
+.withdrawal-admin-stage{display:grid;gap:8px;padding:12px;border:1px solid #e8dfce;border-radius:10px;background:#fffefa}
+.withdrawal-admin-stage b{color:#72551d}
+.withdrawal-admin-stage small,.withdrawal-stage-admin>small{overflow-wrap:anywhere;color:#655d50}
+.withdrawal-admin-stage label{display:grid;gap:5px}
+.withdrawal-admin-stage textarea,.withdrawal-admin-stage input{width:100%;box-sizing:border-box}
