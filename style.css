@@ -1236,3 +1236,19 @@ footer{background:#fffefa!important;color:#827d70!important;border-top:1px solid
 .withdrawal-admin-stage small,.withdrawal-stage-admin>small{overflow-wrap:anywhere;color:#655d50}
 .withdrawal-admin-stage label{display:grid;gap:5px}
 .withdrawal-admin-stage textarea,.withdrawal-admin-stage input{width:100%;box-sizing:border-box}
+
+/* Dedicated customer withdrawal authorization screen */
+.withdrawal-verification-page{min-height:100vh;padding-bottom:36px}
+.withdrawal-verification-page .customer-dashboard-head{margin-bottom:18px}
+.withdrawal-verification-shell{max-width:760px;margin:0 auto;padding:22px}
+.withdrawal-verification-shell .customer-section-heading{margin-bottom:18px}
+.withdrawal-verification-shell .customer-section-heading h2{margin:4px 0 8px}
+.withdrawal-current-stage{gap:14px}
+.withdrawal-request-summary{display:grid;gap:5px;padding:13px 15px;border:1px solid #e5dcc5;border-radius:12px;background:#f8f4e9}
+.withdrawal-request-summary span,.withdrawal-request-summary small{color:#777366;font-size:12px}
+.withdrawal-request-summary b{font-size:19px;color:#2b2416}
+.withdrawal-code-entry{margin-top:12px}
+.withdrawal-code-entry input{min-height:52px;font-size:18px;letter-spacing:2px}
+.withdrawal-verification-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.withdrawal-verification-actions button{flex:1 1 190px}
+@media(max-width:700px){.withdrawal-verification-page{padding:12px}.withdrawal-verification-shell{padding:16px}.withdrawal-verification-actions{display:grid}.withdrawal-verification-actions button{width:100%}}
