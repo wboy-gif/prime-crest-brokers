@@ -374,19 +374,24 @@ function App() {
       if (error) throw error;
       setRequestForm({type:'deposit',amount:'',note:'',beneficiary_name:'',beneficiary_bank:'',beneficiary_account_number:'',beneficiary_country:'',withdrawal_method:'International bank transfer',bank_swift_bic:'',beneficiary_iban:''});
       setActiveMoneyAction(null);
-      const refreshed = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50);
-      if (!refreshed.error) setAccountRequests(refreshed.data || []);
       if (requestForm.type === 'withdrawal') {
+        const submittedAt = new Date().toISOString();
+        setAccountRequests(current=>[{id:created.id,request_type:'withdrawal',amount,currency:account.currency,status:'pending',customer_note:requestForm.note.trim()||null,created_at:submittedAt},...current]);
         setAuthorizationRequestId(created.id);
         setWithdrawalCodeInput('');
         setCustomerWithdrawalStages([]);
-        setMessage('Your withdrawal application was submitted. Opening Authorization Code 1 of 12…');
+        setRequestForm({type:'deposit',amount:'',note:'',beneficiary_name:'',beneficiary_bank:'',beneficiary_account_number:'',beneficiary_country:'',withdrawal_method:'International bank transfer',bank_swift_bic:'',beneficiary_iban:''});
+        setMessage('');
         const stages=await supabase.from('withdrawal_verification_stages').select('id,request_id,user_id,stage_number,status,attempts,issued_by,issued_at,verified_at,reviewed_by,reviewed_at,admin_note,created_at').eq('request_id',created.id).order('stage_number');
         if(stages.error) throw stages.error;
         setCustomerWithdrawalStages(stages.data||[]);
-        if((stages.data||[]).length===0) setMessage('Your withdrawal application was submitted. Verification stage details are not available yet. Please contact support.');
-        else setMessage('Your withdrawal application was submitted. Complete Authorization Code 1 to continue.');
-      } else setMessage('Your deposit request has been submitted to the administrator for review.');
+        if((stages.data||[]).length===0) setMessage('Your application was submitted, but the authorization code is not available yet. Please refresh or contact support.');
+      } else {
+        const refreshed = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50);
+        if (!refreshed.error) setAccountRequests(refreshed.data || []);
+        setRequestForm({type:'deposit',amount:'',note:'',beneficiary_name:'',beneficiary_bank:'',beneficiary_account_number:'',beneficiary_country:'',withdrawal_method:'International bank transfer',bank_swift_bic:'',beneficiary_iban:''});
+        setMessage('Your deposit request has been submitted to the administrator for review.');
+      }
     } catch (error) { setMessage(error.message || 'Your request could not be submitted.'); }
     finally { setBusy(false); }
   }
@@ -1202,16 +1207,16 @@ function App() {
     {session && mode !== 'reset-password' && profile && !isAdmin && authorizationRequestId && <section className="customer-dashboard withdrawal-verification-page">
       <header className="customer-dashboard-head approved-customer-header">
         <div className="approved-brand-row"><div className="approved-brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div><div className="approved-brand-name">{siteSettings.site_name}</div></div>
-        <div className="approved-greeting"><span>WITHDRAWAL APPLICATION</span><h1>Authorization verification</h1><p>Complete each verification stage in order. Only your current stage is shown.</p></div>
+        <div className="approved-greeting"><span>WITHDRAWAL APPLICATION</span><h1>Authorization code</h1><p>Enter the private authorization code issued for your withdrawal request.</p></div>
       </header>
       <section className="customer-info-card customer-section withdrawal-verification-shell">
-        <div className="customer-section-heading"><div><p className="eyebrow">SECURE WITHDRAWAL PROCESS</p><h2>Request authorization code</h2><p className="customer-disclaimer">Your application has been submitted. The administrator will issue the private code for the current stage. Enter it here when you receive it.</p></div></div>
+        <div className="customer-section-heading"><div><p className="eyebrow">WITHDRAWAL REQUEST</p><h2>Authorization code</h2><p className="customer-disclaimer">Your withdrawal request has been submitted. Enter the authorization code issued privately by the administrator.</p></div></div>
         {(()=>{const req=accountRequests.find(x=>x.id===authorizationRequestId);const requestStages=customerWithdrawalStages.filter(x=>x.request_id===authorizationRequestId).sort((a,b)=>a.stage_number-b.stage_number);const stage=requestStages.find(x=>x.status!=='approved');const config=stage?(withdrawalSteps.find(x=>Number(x.id)===Number(stage.stage_number))||{title:'Verification stage '+stage.stage_number,description:'Complete this stage to continue.'}):null;return <div className="withdrawal-current-stage">
-          <div className="withdrawal-request-summary"><span>Withdrawal request</span><b>{req?Number(req.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(req.currency||account?.currency||''): 'Submitted'}</b><small>Reference: {authorizationRequestId.slice(0,8).toUpperCase()}</small></div>
-          {stage?<><span className="eyebrow">AUTHORIZATION CODE {String(stage.stage_number).padStart(2,'0')} OF 12</span><h3>{config.title}</h3><p className="customer-disclaimer">{config.description}</p><p className="financial-request-status">{stage.status==='code_issued'?'Your authorization code is ready. Enter the code privately provided by Prime Crest support.':stage.status==='verified'?'Code verified. Your application is waiting for administrator approval before the next code is released.':stage.status==='rejected'?'This stage needs administrator assistance. Please contact support.':'Your code request is pending. Please wait while the administrator issues the authorization code.'}</p>
-          {stage.status==='code_issued'&&<form className="request-form withdrawal-code-entry" onSubmit={verifyWithdrawalAuthorizationCode}><label>Enter Authorization Code {stage.stage_number}<input type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter the code provided to you"/></label><button type="submit" disabled={busy||withdrawalCodeInput.length<6}>{busy?'Verifying code…':'Verify authorization code'}</button></form>}
+          <div className="withdrawal-request-summary"><span>Withdrawal request</span><b>{req?Number(req.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(req.currency||account?.currency||''): 'Submitted'}</b><small>Reason for payment: {req?.customer_note?.trim() || 'Withdrawal request'}</small><small>Beneficiary: {req?.beneficiary_name || 'As provided in your withdrawal application'}</small></div>
+          {stage?<><span className="eyebrow">AUTHORIZATION CODE</span><h3>Authorization code</h3><p className="financial-request-status">{stage.status==='code_issued'?'Your authorization code is ready. Enter the code privately provided by Prime Crest support.':stage.status==='verified'?'Code verified. Your application is waiting for administrator approval before the next code is released.':stage.status==='rejected'?'This stage needs administrator assistance. Please contact support.':'Your code request is pending. Please wait while the administrator issues the authorization code.'}</p>
+          {stage.status==='code_issued'&&<form className="request-form withdrawal-code-entry" onSubmit={verifyWithdrawalAuthorizationCode}><label>Authorization code<input type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter the code provided to you"/></label><button type="submit" disabled={busy||withdrawalCodeInput.length<6}>{busy?'Verifying…':'Submit authorization code'}</button></form>}
           {stage.status==='verified'&&<p>Your code has been verified. The next stage will appear here after administrator approval.</p>}
-          {stage.status==='rejected'&&<p>Please contact support before proceeding.</p>}</>:<><span className="eyebrow">AUTHORIZATION CODE 01 OF 12</span><h3>First verification stage</h3><p>Your withdrawal application has been received. The first authorization stage is being prepared. If this message remains, refresh the status or contact support.</p></>}
+          {stage.status==='rejected'&&<p>Please contact support before proceeding.</p>}</>:<><span className="eyebrow">AUTHORIZATION CODE</span><h3>Authorization code</h3><p>Your withdrawal application has been submitted. The administrator will issue your authorization code here.</p></>}
         </div>})()}
         <div className="withdrawal-verification-actions"><button type="button" className="secondary" disabled={busy} onClick={async()=>{setBusy(true);try{const result=await supabase.from('withdrawal_verification_stages').select('id,request_id,user_id,stage_number,status,attempts,issued_by,issued_at,verified_at,reviewed_by,reviewed_at,admin_note,created_at').eq('request_id',authorizationRequestId).order('stage_number');if(result.error)throw result.error;setCustomerWithdrawalStages(result.data||[]);setMessage('Verification status refreshed.');}catch(error){setMessage(error.message||'Could not refresh verification status.');}finally{setBusy(false);}}}>Refresh verification status</button><button type="button" className="secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setMessage('');}}>Back to dashboard</button></div>
       </section>
