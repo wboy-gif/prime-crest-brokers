@@ -1018,3 +1018,39 @@ button:not(.secondary):not(.danger):not(.outline-light):not(.back):not(.switch):
  :root .admin-control-centre .person{flex-direction:column}
  :root .customer-dashboard{width:calc(100% - 28px);padding-bottom:110px}
 }
+
+
+/* Admin workspace reading order: overview → operations → controls → configuration. */
+:root .admin-control-centre{display:flex;flex-direction:column}
+:root .admin-control-centre>.dashboard-head{order:1}
+:root .admin-control-centre>.admin-control-nav{order:2}
+:root .admin-control-centre>.stats{order:3}
+:root .admin-control-centre>#admin-applications{order:4}
+:root .admin-control-centre>#admin-funding{order:5}
+:root .admin-control-centre>#admin-customers{order:6}
+:root .admin-control-centre>#admin-accounts{order:7}
+:root .admin-control-centre>#admin-transactions{order:8}
+:root .admin-control-centre>#admin-requests{order:9}
+:root .admin-control-centre>#admin-loans{order:10}
+:root .admin-control-centre>#admin-investments{order:11}
+:root .admin-control-centre>#admin-notifications{order:12}
+:root .admin-control-centre>#admin-support{order:13}
+:root .admin-control-centre>#admin-website-settings{order:14}
+:root .admin-control-centre>#admin-email-settings{order:15}
+:root .admin-control-centre>#admin-branding-settings{order:16}
+:root .admin-control-centre>#admin-security-settings{order:17}
+:root .admin-control-centre>.message{order:18}
+:root .admin-control-centre>.panel[id]{scroll-margin-top:95px}
+:root .admin-control-centre .support-chat-layout{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.6fr);gap:14px}
+:root .admin-control-centre .support-chat-list,:root .admin-control-centre .support-chat-thread{min-width:0;border:1px solid #e0e8f8;border-radius:12px;background:#f8faff;padding:12px}
+:root .admin-control-centre .support-chat-person{width:100%;text-align:left;background:#fff!important;color:#142b55!important;border:1px solid #e0e8f8!important;margin:4px 0}
+:root .admin-control-centre .support-chat-person.active{background:linear-gradient(110deg,#087fe8,#5633d8)!important;color:#fff!important}
+:root .admin-control-centre .support-chat-person.active small{color:#e7efff!important}
+:root .admin-control-centre .chat-bubble{background:#edf4ff;border:1px solid #dbe7fb;color:#142b55}
+:root .admin-control-centre .chat-bubble.admin{background:#e9e7ff;border-color:#d9d2ff}
+:root .admin-control-centre .support-chat-compose{display:flex;gap:8px;margin-top:12px}
+:root .admin-control-centre .support-chat-compose input{flex:1;min-width:0}
+@media(max-width:700px){
+ :root .admin-control-centre .support-chat-layout{grid-template-columns:1fr}
+ :root .admin-control-centre>.panel[id]{scroll-margin-top:18px}
+}
