@@ -936,7 +936,7 @@ function App() {
 
     {session && mode !== 'reset-password' && profile && isAdmin && window.location.pathname.replace(/\/+$/, '') === '/admin' && <section className="dashboard admin-control-centre" id="admin-dashboard">
       <div className="dashboard-head"><div><p className="eyebrow">SECURE ADMINISTRATION</p><h1>Admin dashboard</h1><p>Welcome back · {session.user.email}</p></div><span className="admin-secure-label">● Secure session</span></div>
-      <nav className="admin-control-nav" aria-label="Administrator sections">{[['Overview','admin-dashboard'],['Applications','admin-applications'],['Fund customer','admin-funding'],['Customers','admin-customers'],['Accounts','admin-accounts'],['Transactions','admin-transactions'],['Deposits & Withdrawals','admin-requests'],['Notifications','admin-notifications'],['Live Support','admin-support'],['Website Settings','admin-website-settings'],['International Withdrawal','admin-international-withdrawal-settings'],['Email Settings','admin-email-settings'],['Branding & Logo','admin-branding-settings'],['Admin & Security','admin-security-settings']].map(([label,target])=><a key={label} href={'#'+target}>{label}</a>)}</nav>
+      <nav className="admin-control-nav" aria-label="Administrator sections">{[['Overview','admin-dashboard'],['Applications','admin-applications'],['Fund customer','admin-funding'],['Customers','admin-customers'],['Accounts','admin-accounts'],['Transactions','admin-transactions'],['Deposits & Withdrawals','admin-requests'],['Notifications','admin-notifications'],['Live Support','admin-support'],['Website Settings','admin-website-settings'],['Email Settings','admin-email-settings'],['Branding & Logo','admin-branding-settings'],['Admin & Security','admin-security-settings']].map(([label,target])=><a key={label} href={'#'+target}>{label}</a>)}</nav>
       <section className="panel wide admin-settings-panel" id="admin-website-settings"><div className="section-heading"><h2>Website Settings</h2><span>Site-wide controls</span></div><form className="request-form" onSubmit={saveSiteSettings}>
         <label>Website name<input required maxLength="80" value={(settingsDraft || siteSettings).site_name} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),site_name:e.target.value}))}/></label>
         <label>Tagline<input maxLength="120" value={(settingsDraft || siteSettings).tagline} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),tagline:e.target.value}))}/></label>
@@ -1010,8 +1010,6 @@ function App() {
                   {item.authorization_issued_at&&<button type="button" className="small danger" disabled={busy} onClick={()=>revokeWithdrawalAuthorizationCode(item.id)}>Revoke code</button>}
                 </>}
               </div>}
-            </div>
-            {item.status==='pending' && <div className="actions">              </div>}
             </div>
             {item.status==='pending' && <div className="actions">
               <button className="small" disabled={busy || (item.request_type==='withdrawal' && item.authorization_status!=='verified')} title={item.request_type==='withdrawal' && item.authorization_status!=='verified'?'The customer must verify the single authorization code first.':''} onClick={()=>reviewAccountRequest(item.id,'approved')}>{item.request_type==='withdrawal' && item.authorization_status!=='verified'?'Awaiting code verification':'Approve'}</button>
