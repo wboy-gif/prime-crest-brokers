@@ -74,8 +74,10 @@ BEGIN
     issued_by = EXCLUDED.issued_by,
     created_at = now();
 
+  PERFORM set_config('primecrest.allow_withdrawal_authorization_update', 'true', true);
   UPDATE public.account_requests
-  SET authorization_issued_at = now(),
+  SET authorization_status = 'required',
+      authorization_issued_at = now(),
       authorization_expires_at = v_expires_at,
       authorization_verified_at = NULL
   WHERE id = p_request_id;
