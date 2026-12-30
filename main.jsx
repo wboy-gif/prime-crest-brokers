@@ -536,18 +536,13 @@ function App() {
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
     const currency = escapeHtml(account?.currency || '');
     const money = value => Number(value || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
-    const openingBalance = rows.reduce((balance, item) => {
-      const amount = Number(item.amount || 0);
-      const type = String(item.entry_type || item.type || '').toLowerCase();
-      return balance + (type === 'credit' || type === 'deposit' ? -amount : amount);
-    }, Number(account?.balance || 0));
     const bodyRows = rows.map(item => {
       const type = String(item.entry_type || item.type || '').toLowerCase();
       const credit = type === 'credit' || type === 'deposit';
       const date = item.created_at ? new Date(item.created_at).toLocaleString() : '—';
       return `<tr><td>${escapeHtml(date)}</td><td>${escapeHtml(item.description || 'Account transaction')}</td><td>${credit?'Credit':'Debit'}</td><td class="amount ${credit?'credit':'debit'}">${credit?'+':'−'}${escapeHtml(money(item.amount))} ${currency}</td><td>${escapeHtml(item.reference || item.id || '—')}</td></tr>`;
     }).join('');
-    const popup = window.open('', '_blank', 'noopener,noreferrer,width=1000,height=760');
+    const popup = window.open('', '_blank', 'width=1000,height=760');
     if (!popup) { setMessage('Allow pop-ups for this site to prepare your printable PDF statement.'); return; }
     popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Prime Crest Banking — Account Statement</title><style>
       @page{size:A4;margin:18mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#17283e;margin:0}
