@@ -141,7 +141,7 @@ function App() {
       ]);
       if (q.error) setMessage(q.error.message); else setPending(q.data || []);
       const requestsResult = await supabase.from('account_requests').select('id,user_id,account_id,request_type,amount,currency,status,customer_note,admin_note,created_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').order('created_at',{ascending:false}).limit(200);
-      const productRequestsResult = await supabase.from('customer_financial_requests').select('id,user_id,request_type,amount,currency,purpose,status,admin_note,created_at').order('created_at',{ascending:false}).limit(200);
+      const productRequestsResult = await supabase.from('customer_financial_requests').select('id,user_id,request_type,amount,currency,purpose,status,admin_note,created_at,disbursement_status,disbursed_at').order('created_at',{ascending:false}).limit(200);
       const notificationsResult = await supabase.from('app_notifications').select('id,event_type,title,body,related_id,created_at,read_at').order('created_at',{ascending:false}).limit(100);
       if (!notificationsResult.error) setAdminNotifications(notificationsResult.data || []);
       if (!productRequestsResult.error) setFinancialRequests(productRequestsResult.data || []);
@@ -185,7 +185,7 @@ function App() {
           if (!tx.error) { setAllTransactions(tx.data || []); setTransactions((tx.data || []).slice(0,10)); } else setMessage('Account loaded, but transaction history could not be loaded: ' + tx.error.message);
           const [goalsResult, productRequests, customerNoticeResult] = await Promise.all([
             supabase.from('customer_savings_goals').select('id,title,target_amount,saved_amount,target_date,status,created_at').eq('user_id',uid).order('created_at',{ascending:false}),
-            supabase.from('customer_financial_requests').select('id,request_type,amount,currency,purpose,status,admin_note,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(50),
+            supabase.from('customer_financial_requests').select('id,request_type,amount,currency,purpose,status,admin_note,created_at,disbursement_status,disbursed_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(50),
             supabase.from('app_notifications').select('id,event_type,title,body,related_id,created_at,read_at').order('created_at',{ascending:false}).limit(100)
           ]);
           if (!goalsResult.error) setSavingsGoals(goalsResult.data || []); else setMessage('Savings goals need the latest database setup before they can be loaded.');
@@ -512,23 +512,42 @@ function App() {
     if (!selected) { setMessage('Application not found. Refresh the dashboard and try again.'); return; }
     if (status === 'approved') {
       const action = selected.request_type === 'loan'
-        ? 'credit ' + Number(selected.amount).toLocaleString() + ' ' + selected.currency + ' to the customer account'
-        : 'deduct ' + Number(selected.amount).toLocaleString() + ' ' + selected.currency + ' from the customer balance as investment funding';
-      if (!window.confirm('Confirm approval and ' + action + '? This changes the real balance and creates a permanent ledger entry. Make sure the loan or investment terms have been agreed.')) return;
+        ? 'approve the loan application without disbursing funds yet'
+        : 'approve the investment and deduct the funding amount from the customer balance';
+      if (!window.confirm('Confirm that you want to ' + action + '? ' + (selected.request_type === 'loan' ? 'A separate disbursement action will be required to credit the customer.' : 'This creates a permanent ledger entry.'))) return;
     }
     setBusy(true); setMessage('');
     try {
       const note = status === 'approved'
-        ? (selected.request_type === 'loan' ? 'Loan approved and credited to the customer account.' : 'Investment approved and amount deducted from the customer account.')
+        ? (selected.request_type === 'loan' ? 'Loan application approved. Disbursement is pending separate administrator action.' : 'Investment approved and amount deducted from the customer account.')
         : 'Application declined by administrator. No funds were moved.';
       const {data,error} = await supabase.rpc('admin_review_customer_financial_request',{p_request_id:requestId,p_status:status,p_admin_note:note});
       if (error) throw error;
       if (data !== true) throw new Error('This application has already been reviewed. Refresh to see its current status.');
       await loadDashboard();
       setMessage(status === 'approved'
-        ? (selected.request_type === 'loan' ? 'Loan approved. The customer account has been credited and the ledger updated.' : 'Investment approved. The amount has been deducted and recorded in the customer ledger.')
+        ? (selected.request_type === 'loan' ? 'Loan application approved. No money has been credited yet; use the separate Disburse action after final checks.' : 'Investment approved. The amount has been deducted and recorded in the customer ledger.')
         : 'Application rejected. No account balance was changed.');
     } catch(error) { setMessage(error.message || 'Application could not be reviewed.'); }
+    finally { setBusy(false); }
+  }
+
+  async function disburseCustomerLoan(requestId) {
+    if (!isAdmin) return;
+    const selected = financialRequests.find(item => item.id === requestId);
+    if (!selected || selected.request_type !== 'loan' || selected.status !== 'approved' || selected.disbursement_status !== 'pending') {
+      setMessage('This loan is not currently awaiting disbursement. Refresh the dashboard and check its status.');
+      return;
+    }
+    if (!window.confirm('Disburse ' + Number(selected.amount).toLocaleString() + ' ' + selected.currency + ' to the customer account now? This will credit the balance and create a permanent ledger entry.')) return;
+    setBusy(true); setMessage('');
+    try {
+      const {data,error} = await supabase.rpc('admin_disburse_customer_loan',{p_request_id:requestId});
+      if (error) throw error;
+      if (data !== true) throw new Error('The loan was not disbursed. Refresh and verify its current status.');
+      await loadDashboard();
+      setMessage('Loan disbursed successfully. The customer account was credited and the ledger entry recorded.');
+    } catch(error) { setMessage(error.message || 'Loan disbursement failed.'); }
     finally { setBusy(false); }
   }
 
@@ -899,8 +918,8 @@ function App() {
         {adminNotifications.length===0 ? <p>No new notifications. New customer requests and support messages will appear here.</p> : adminNotifications.map(item=><div className="person" key={item.id}><div><b>{item.title}</b><small>{item.body}</small><small>{new Date(item.created_at).toLocaleString()}</small></div>{!item.read_at && <button type="button" className="small secondary" disabled={busy} onClick={async()=>{const {error}=await supabase.from('app_notifications').update({read_at:new Date().toISOString()}).eq('id',item.id);if(error)setMessage(error.message);else setAdminNotifications(rows=>rows.map(row=>row.id===item.id?{...row,read_at:new Date().toISOString()}:row));}}>Mark read</button>}</div>)}
       </section>
       {['loan','investment'].map(kind=><section className="panel wide" id={kind==='loan'?'admin-loans':'admin-investments'} key={kind}><div className="section-heading"><h2>{kind==='loan'?'Loan applications':'Investment applications'}</h2><span>{financialRequests.filter(item=>item.request_type===kind&&item.status==='pending').length} pending</span></div>
-        {financialRequests.filter(item=>item.request_type===kind).length===0 ? <p>No {kind} applications have been submitted.</p> : financialRequests.filter(item=>item.request_type===kind).map(item=>{const customer=customers.find(x=>x.user_id===item.user_id);return <div className="person" key={item.id}><div><b>{Number(item.amount).toLocaleString()} {item.currency}</b><small>{customer?.full_name || customer?.email || 'Customer'} · {item.created_at ? new Date(item.created_at).toLocaleString() : 'Date unavailable'}</small><small>{item.purpose || 'No additional details'}</small><small className={`financial-request-status status-${item.status}`}>Status: {item.status}</small>{item.admin_note && <small className="financial-admin-note">Administrator note: {item.admin_note}</small>}</div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewFinancialRequest(item.id,'approved')}>Approve</button><button className="small danger" disabled={busy} onClick={()=>reviewFinancialRequest(item.id,'rejected')}>Reject</button></div>}</div>;})}
-        {kind==='loan' ? <p className="hint">Approving a loan credits the customer’s account and records a ledger entry. Confirm the agreed terms before approving.</p> : <p className="hint">Approving an investment deducts the approved amount from available balance and records a ledger entry. Confirm the agreed terms; investment approval does not guarantee returns.</p>}
+        {financialRequests.filter(item=>item.request_type===kind).length===0 ? <p>No {kind} applications have been submitted.</p> : financialRequests.filter(item=>item.request_type===kind).map(item=>{const customer=customers.find(x=>x.user_id===item.user_id);return <div className="person" key={item.id}><div><b>{Number(item.amount).toLocaleString()} {item.currency}</b><small>{customer?.full_name || customer?.email || 'Customer'} · {item.created_at ? new Date(item.created_at).toLocaleString() : 'Date unavailable'}</small><small>{item.purpose || 'No additional details'}</small><small className={`financial-request-status status-${item.status}`}>Application: {item.status}</small>{kind==='loan' && item.status==='approved' && <small className="financial-admin-note">Disbursement: {item.disbursement_status==='disbursed'?'Disbursed':item.disbursement_status==='legacy_review_required'?'Previous approval — verify historical funding':item.disbursement_status==='pending'?'Awaiting separate disbursement':'Not available'}</small>}{item.disbursed_at && <small>Disbursed {new Date(item.disbursed_at).toLocaleString()}</small>}{item.admin_note && <small className="financial-admin-note">Administrator note: {item.admin_note}</small>}</div>{item.status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>reviewFinancialRequest(item.id,'approved')}>Approve</button><button className="small danger" disabled={busy} onClick={()=>reviewFinancialRequest(item.id,'rejected')}>Reject</button></div>}{kind==='loan' && item.status==='approved' && item.disbursement_status==='pending' && <div className="actions"><button className="small" disabled={busy} onClick={()=>disburseCustomerLoan(item.id)}>Disburse loan</button></div>}</div>;})}
+        {kind==='loan' ? <p className="hint">Loan approval records the decision only. Use Disburse loan as a separate step after final checks; disbursement credits the account and records a ledger entry.</p> : <p className="hint">Approving an investment deducts the approved amount from available balance and records a ledger entry. Confirm the agreed terms; investment approval does not guarantee returns.</p>}
       </section>)}
       <section className="panel wide" id="admin-applications"><div className="section-heading"><h2>Pending applications</h2><span>{pending.length} awaiting review</span></div>
         {pending.length===0 ? <p>No pending applications.</p> : pending.map(x=><div className="person" key={x.user_id}>
