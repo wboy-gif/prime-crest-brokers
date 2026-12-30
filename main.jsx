@@ -49,7 +49,7 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [recentTransactionsOpen, setRecentTransactionsOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('prime-crest-theme') || 'light'; } catch { return 'light'; } });
-  const [siteSettings, setSiteSettings] = useState({site_name:'Prime Crest Banking',tagline:'Secure digital banking',welcome_message:'Welcome to Prime Crest Banking',support_email:'',support_phone:'',logo_url:'',brand_primary:'#17283e',brand_accent:'#c5a65d',email_sender_name:'Prime Crest Banking',email_reply_to:''});
+  const [siteSettings, setSiteSettings] = useState({site_name:'Prime Crest Banking',tagline:'Secure digital banking',welcome_message:'Welcome to Prime Crest Banking',support_email:'',support_phone:'',logo_url:'',brand_primary:'#071d55',brand_accent:'#087fe8',email_sender_name:'Prime Crest Banking',email_reply_to:''});
   const [settingsDraft, setSettingsDraft] = useState(null);
 
   useEffect(() => {
@@ -66,7 +66,7 @@ function App() {
     supabase.from('site_settings').select('setting_key,setting_value').then(({data,error}) => {
       if (error) return;
       const values = Object.fromEntries((data || []).map(row => [row.setting_key, row.setting_value]));
-      setSiteSettings(current => ({...current,...Object.fromEntries(Object.entries(values).map(([key,value]) => [key, typeof value === 'string' ? value : String(value ?? '')]))}));
+      setSiteSettings(current => ({...current,...Object.fromEntries(Object.entries(values).map(([key,value]) => [key, typeof value === 'string' ? value : String(value ?? '')])),brand_primary:'#071d55',brand_accent:'#087fe8'}));
     });
   }, []);
 
