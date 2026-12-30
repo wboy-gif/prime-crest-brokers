@@ -1100,7 +1100,7 @@ function App() {
           {item.admin_note && <p><small>Administrator note:</small> {item.admin_note}</p>}
           {item.request_type==='withdrawal' && item.status==='pending' && item.authorization_status==='required' && <p className="account-request-payout-note">{item.authorization_issued_at ? 'Authorization code issued. Enter the code shared privately by the administrator.' : 'Waiting for the administrator to issue your authorization code.'}</p>}
           {item.request_type==='withdrawal' && item.status==='pending' && item.authorization_status==='verified' && <p className="account-request-payout-note">Authorization verified. Waiting for administrator review.</p>}
-          {item.request_type==='withdrawal' && item.status==='pending' && item.authorization_status==='required' && <button type="button" className="small secondary" onClick={()=>{setAuthorizationRequestId(item.id);setWithdrawalCodeInput('');}}>Enter authorization code</button>}
+          {item.request_type==='withdrawal' && item.status==='pending' && <button type="button" className="small secondary" onClick={()=>{setAuthorizationRequestId(item.id);setWithdrawalCodeInput('');}}>View current verification stage</button>}
           {item.reviewed_at && <small className="account-request-reviewed">Reviewed {new Date(item.reviewed_at).toLocaleString()}</small>}
           {item.request_type==='withdrawal' && item.status==='approved' && <p className="account-request-payout-note">Approved for review. This status does not confirm that the external payout has been sent.</p>}
           {item.request_type==='deposit' && item.status==='pending' && <p className="account-request-payout-note">Waiting for the administrator to verify receipt.</p>}
