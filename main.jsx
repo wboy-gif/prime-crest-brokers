@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { supabase, isSupabaseConfigured } from './supabase.js';
 import './style.css';
 
+const DEFAULT_INTERNATIONAL_WITHDRAWAL_STEPS = [{"id":1,"title":"International transfer compliance review","description":"Review applicable international transfer requirements. No IMF-issued customer code is implied.","enabled":true},{"id":2,"title":"VAT assessment","description":"Determine whether VAT applies and show the actual tax calculation, if applicable.","enabled":true},{"id":3,"title":"Customer identity verification","description":"Confirm the customer's identity using approved verification records.","enabled":true},{"id":4,"title":"Beneficiary verification","description":"Confirm the recipient's name and account ownership.","enabled":true},{"id":5,"title":"International bank details verification","description":"Validate the destination bank and account details.","enabled":true},{"id":6,"title":"SWIFT/BIC verification","description":"Check the receiving bank's SWIFT/BIC identifier where required.","enabled":true},{"id":7,"title":"IBAN verification","description":"Validate the IBAN where the destination country and bank use one.","enabled":true},{"id":8,"title":"Anti-fraud screening","description":"Review the transaction for suspicious activity and unusual patterns.","enabled":true},{"id":9,"title":"Regulatory compliance screening","description":"Complete applicable sanctions and regulatory checks.","enabled":true},{"id":10,"title":"Currency conversion assessment","description":"Show the exchange rate, converted amount and actual conversion costs.","enabled":true},{"id":11,"title":"Withdrawal authorization","description":"Verify the unique, single-use code issued for this withdrawal.","enabled":true},{"id":12,"title":"Final withdrawal approval","description":"Complete authorized review before any payout is marked as completed.","enabled":true}];
+
 function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -51,6 +53,8 @@ function App() {
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('prime-crest-theme') || 'light'; } catch { return 'light'; } });
   const [siteSettings, setSiteSettings] = useState({site_name:'Prime Crest Banking',tagline:'Secure digital banking',welcome_message:'Welcome to Prime Crest Banking',support_email:'',support_phone:'',logo_url:'',brand_primary:'#071d55',brand_accent:'#087fe8',email_sender_name:'Prime Crest Banking',email_reply_to:''});
   const [settingsDraft, setSettingsDraft] = useState(null);
+  const [withdrawalSteps, setWithdrawalSteps] = useState(DEFAULT_INTERNATIONAL_WITHDRAWAL_STEPS);
+  const [withdrawalStepsDraft, setWithdrawalStepsDraft] = useState(DEFAULT_INTERNATIONAL_WITHDRAWAL_STEPS);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -66,7 +70,8 @@ function App() {
     supabase.from('site_settings').select('setting_key,setting_value').then(({data,error}) => {
       if (error) return;
       const values = Object.fromEntries((data || []).map(row => [row.setting_key, row.setting_value]));
-      setSiteSettings(current => ({...current,...Object.fromEntries(Object.entries(values).map(([key,value]) => [key, typeof value === 'string' ? value : String(value ?? '')])),brand_primary:'#071d55',brand_accent:'#087fe8'}));
+      setSiteSettings(current => ({...current,...Object.fromEntries(Object.entries(values).filter(([key])=>key!=='international_withdrawal_steps').map(([key,value]) => [key, typeof value === 'string' ? value : String(value ?? '')])),brand_primary:'#071d55',brand_accent:'#087fe8'}));
+      try { const parsed = JSON.parse(values.international_withdrawal_steps || 'null'); if (Array.isArray(parsed) && parsed.length === 12) { setWithdrawalSteps(parsed); setWithdrawalStepsDraft(parsed); } } catch {}
     });
   }, []);
 
@@ -75,6 +80,20 @@ function App() {
     document.documentElement.style.setProperty('--brand-primary', siteSettings.brand_primary || '#17283e');
     document.documentElement.style.setProperty('--brand-accent', siteSettings.brand_accent || '#c5a65d');
   }, [siteSettings]);
+
+  async function saveInternationalWithdrawalSteps(event) {
+    event.preventDefault();
+    if (!isAdmin || !supabase) return;
+    if (!Array.isArray(withdrawalStepsDraft) || withdrawalStepsDraft.length !== 12 || withdrawalStepsDraft.some(step=>!String(step.title||'').trim() || !String(step.description||'').trim())) { setMessage('All 12 stages need a title and description.'); return; }
+    setBusy(true); setMessage('');
+    try {
+      const {error} = await supabase.from('site_settings').upsert({setting_key:'international_withdrawal_steps',setting_value:JSON.stringify(withdrawalStepsDraft)},{onConflict:'setting_key'});
+      if (error) throw error;
+      setWithdrawalSteps(withdrawalStepsDraft);
+      setMessage('International withdrawal stages saved and published for customers.');
+    } catch (error) { setMessage('Could not save withdrawal stages: '+error.message+'. Confirm the website-settings migration has been run.'); }
+    finally { setBusy(false); }
+  }
 
   async function saveSiteSettings(event) {
     event.preventDefault();
@@ -368,7 +387,7 @@ function App() {
     try {
       const {data,error} = await supabase.rpc('verify_withdrawal_authorization_code', {p_request_id:authorizationRequestId,p_code:code});
       if (error) throw error;
-      if (data !== true) throw new Error('The code is incorrect, expired, revoked or no longer valid. Contact support for a new code.');
+      if (data !== true) throw new Error('The code is incorrect, revoked, already used or no longer valid. Contact support for a replacement.');
       const refreshed = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50);
       if (!refreshed.error) setAccountRequests(refreshed.data || []);
       setAuthorizationRequestId(''); setWithdrawalCodeInput('');
@@ -383,11 +402,11 @@ function App() {
     if (!/^[A-Z0-9]{6,12}$/.test(code)) { setMessage('Enter a code containing 6–12 letters or numbers.'); return; }
     setBusy(true); setMessage('');
     try {
-      const {data,error} = await supabase.rpc('admin_issue_withdrawal_authorization_code', {p_request_id:requestId,p_code:code,p_expires_in_minutes:30});
+      const {data,error} = await supabase.rpc('admin_issue_withdrawal_authorization_code', {p_request_id:requestId,p_code:code,p_expires_in_minutes:null});
       if (error) throw error;
-      setAdminRequests(rows=>rows.map(row=>row.id===requestId?{...row,authorization_status:'required',authorization_issued_at:new Date().toISOString(),authorization_expires_at:data,authorization_verified_at:null}:row));
+      setAdminRequests(rows=>rows.map(row=>row.id===requestId?{...row,authorization_status:'required',authorization_issued_at:new Date().toISOString(),authorization_expires_at:null,authorization_verified_at:null}:row));
       setIssuedWithdrawalCodes(current=>({...current,[requestId]:code}));
-      setMessage('Authorization code issued. Copy the code below and share it privately with the customer. It expires in 30 minutes and can only be used once.');
+      setMessage('Authorization code issued. Copy and share it privately with the customer. It has no time expiry, remains single-use, and can be revoked or replaced by an administrator.');
     } catch (error) { setMessage(error.message || 'The authorization code could not be issued. Run the withdrawal authorization migration first.'); }
     finally { setBusy(false); }
   }
@@ -909,7 +928,7 @@ function App() {
 
     {session && mode !== 'reset-password' && profile && isAdmin && window.location.pathname.replace(/\/+$/, '') === '/admin' && <section className="dashboard admin-control-centre" id="admin-dashboard">
       <div className="dashboard-head"><div><p className="eyebrow">SECURE ADMINISTRATION</p><h1>Admin dashboard</h1><p>Welcome back · {session.user.email}</p></div><span className="admin-secure-label">● Secure session</span></div>
-      <nav className="admin-control-nav" aria-label="Administrator sections">{[['Overview','admin-dashboard'],['Applications','admin-applications'],['Fund customer','admin-funding'],['Customers','admin-customers'],['Accounts','admin-accounts'],['Transactions','admin-transactions'],['Deposits & Withdrawals','admin-requests'],['Notifications','admin-notifications'],['Live Support','admin-support'],['Website Settings','admin-website-settings'],['Email Settings','admin-email-settings'],['Branding & Logo','admin-branding-settings'],['Admin & Security','admin-security-settings']].map(([label,target])=><a key={label} href={'#'+target}>{label}</a>)}</nav>
+      <nav className="admin-control-nav" aria-label="Administrator sections">{[['Overview','admin-dashboard'],['Applications','admin-applications'],['Fund customer','admin-funding'],['Customers','admin-customers'],['Accounts','admin-accounts'],['Transactions','admin-transactions'],['Deposits & Withdrawals','admin-requests'],['Notifications','admin-notifications'],['Live Support','admin-support'],['Website Settings','admin-website-settings'],['International Withdrawal','admin-international-withdrawal-settings'],['Email Settings','admin-email-settings'],['Branding & Logo','admin-branding-settings'],['Admin & Security','admin-security-settings']].map(([label,target])=><a key={label} href={'#'+target}>{label}</a>)}</nav>
       <section className="panel wide admin-settings-panel" id="admin-website-settings"><div className="section-heading"><h2>Website Settings</h2><span>Site-wide controls</span></div><form className="request-form" onSubmit={saveSiteSettings}>
         <label>Website name<input required maxLength="80" value={(settingsDraft || siteSettings).site_name} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),site_name:e.target.value}))}/></label>
         <label>Tagline<input maxLength="120" value={(settingsDraft || siteSettings).tagline} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),tagline:e.target.value}))}/></label>
@@ -973,7 +992,7 @@ function App() {
               {item.admin_note && <small>Administrator note: {item.admin_note}</small>}
               <small className={`financial-request-status status-${item.status}`}>Status: {item.status}</small>
               {item.request_type==='withdrawal' && <small className="financial-request-status">Authorization: {item.authorization_status==='verified'?'Verified':item.authorization_issued_at?'Code issued — awaiting customer':'Code required'}</small>}
-              {item.request_type==='withdrawal' && item.status==='pending' && item.authorization_status!=='verified' && <div className="withdrawal-admin-code"><label>Set customer authorization code<input type="text" maxLength="12" minLength="6" value={withdrawalCodeDrafts[item.id] || ''} onChange={e=>setWithdrawalCodeDrafts(current=>({...current,[item.id]:e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12)}))} placeholder="6–12 letters or numbers"/></label><div className="actions"><button type="button" className="small" disabled={busy || (withdrawalCodeDrafts[item.id] || '').length<6} onClick={()=>issueWithdrawalAuthorizationCode(item.id)}>{item.authorization_issued_at?'Regenerate code':'Issue code'}</button>{item.authorization_issued_at && <button type="button" className="small danger" disabled={busy} onClick={()=>revokeWithdrawalAuthorizationCode(item.id)}>Revoke code</button>}</div>{item.authorization_expires_at && <small>Expires {new Date(item.authorization_expires_at).toLocaleString()}</small>}{issuedWithdrawalCodes[item.id] && <div className="withdrawal-issued-code"><span>Issued code — copy and share privately</span><strong>{issuedWithdrawalCodes[item.id]}</strong><button type="button" className="small secondary" onClick={()=>navigator.clipboard?.writeText(issuedWithdrawalCodes[item.id])}>Copy code</button></div>}<small>For security, the code is shown here only immediately after issuing. If you leave or refresh this page, regenerate it to obtain a new code.</small></div>}
+              {item.request_type==='withdrawal' && item.status==='pending' && item.authorization_status!=='verified' && <div className="withdrawal-admin-code"><label>Set customer authorization code<input type="text" maxLength="12" minLength="6" value={withdrawalCodeDrafts[item.id] || ''} onChange={e=>setWithdrawalCodeDrafts(current=>({...current,[item.id]:e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12)}))} placeholder="6–12 letters or numbers"/></label><div className="actions"><button type="button" className="small" disabled={busy || (withdrawalCodeDrafts[item.id] || '').length<6} onClick={()=>issueWithdrawalAuthorizationCode(item.id)}>{item.authorization_issued_at?'Regenerate code':'Issue code'}</button>{item.authorization_issued_at && <button type="button" className="small danger" disabled={busy} onClick={()=>revokeWithdrawalAuthorizationCode(item.id)}>Revoke code</button>}</div>{issuedWithdrawalCodes[item.id] && <div className="withdrawal-issued-code"><span>Issued code — copy and share privately</span><strong>{issuedWithdrawalCodes[item.id]}</strong><button type="button" className="small secondary" onClick={()=>navigator.clipboard?.writeText(issuedWithdrawalCodes[item.id])}>Copy code</button></div>}<small>For security, the code is shown here only immediately after issuing. If you leave or refresh this page, regenerate it to obtain a new code.</small></div>}
             </div>
             {item.status==='pending' && <div className="actions">
               <button className="small" disabled={busy || (item.request_type==='withdrawal' && item.authorization_status==='required')} title={item.request_type==='withdrawal' && item.authorization_status==='required'?'Customer authorization must be verified first':''} onClick={()=>reviewAccountRequest(item.id,'approved')}>{item.request_type==='withdrawal' && item.authorization_status==='required'?'Awaiting code':'Approve'}</button>
@@ -1088,7 +1107,7 @@ function App() {
         </article>)}
       </section>}
 
-      {authorizationRequestId && <section className="customer-info-card customer-section feature-panel" id="withdrawal-authorization-panel"><div className="customer-section-heading"><div><p className="eyebrow">WITHDRAWAL SECURITY</p><h2>Authorization code</h2></div><button type="button" className="small secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');}}>Close</button></div><p className="customer-disclaimer">Enter the one-time code provided privately by the Prime Crest administrator. The code is linked to this withdrawal request and expires after 30 minutes.</p><form className="request-form" onSubmit={verifyWithdrawalAuthorizationCode}><label>Authorization code<input type="text" autoComplete="one-time-code" inputMode="text" maxLength="12" minLength="6" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter your authorization code"/></label><button type="submit" disabled={busy || withdrawalCodeInput.length<6}>{busy?'Verifying…':'Verify authorization code'}</button></form></section>}
+      {authorizationRequestId && <section className="customer-info-card customer-section feature-panel" id="withdrawal-authorization-panel"><div><p className="eyebrow">INTERNATIONAL WITHDRAWAL</p><h2>Withdrawal verification</h2><p className="customer-disclaimer">Your withdrawal is undergoing the applicable checks. A stage is not a separate payment request.</p>{withdrawalSteps.filter(step=>step.enabled!==false).map((step,index)=><div key={step.id} style={{display:"flex",gap:12,padding:"12px 0",borderBottom:"1px solid #eee5d8",alignItems:"flex-start"}}><span style={{minWidth:34,height:34,borderRadius:9,display:"grid",placeItems:"center",background:"#f2eadc",color:"#755b36",fontWeight:700}}>{String(index+1).padStart(2,"0")}</span><div><strong>{step.title}</strong><p className="customer-disclaimer">{step.description}</p><small className="financial-request-status">Pending review</small></div></div>)}</div><div className="customer-section-heading"><div><p className="eyebrow">WITHDRAWAL SECURITY</p><h2>Authorization code</h2></div><button type="button" className="small secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');}}>Close</button></div><p className="customer-disclaimer">Enter the one-time code provided privately by the Prime Crest administrator. The code is unique to this withdrawal request, has no time expiry, and can be revoked by the administrator.</p><form className="request-form" onSubmit={verifyWithdrawalAuthorizationCode}><label>Authorization code<input type="text" autoComplete="one-time-code" inputMode="text" maxLength="12" minLength="6" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter your authorization code"/></label><button type="submit" disabled={busy || withdrawalCodeInput.length<6}>{busy?'Verifying…':'Verify authorization code'}</button></form></section>}
 
       {['deposit','withdrawal'].includes(activeMoneyAction) && <section className="customer-info-card customer-section move-money-panel" id="customer-request-panel">
         <div className="customer-section-heading">
