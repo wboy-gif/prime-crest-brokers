@@ -359,7 +359,6 @@ function App() {
         setWithdrawalCodeInput('');
         setMessage('');
       } else {
-        const refreshed = await supabase.from('account_requests')      } else {
         const refreshed = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50);
         if (!refreshed.error) setAccountRequests(refreshed.data || []);
         setRequestForm({type:'deposit',amount:'',note:'',beneficiary_name:'',beneficiary_bank:'',beneficiary_account_number:'',beneficiary_country:'',withdrawal_method:'International bank transfer',bank_swift_bic:'',beneficiary_iban:''});
