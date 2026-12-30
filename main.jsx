@@ -532,14 +532,43 @@ function App() {
 
   function downloadStatement() {
     const rows = allTransactions || [];
-    if (!rows.length) { setMessage('There are no recorded transactions to include in a statement yet.'); return; }
-    const headers = ['Date','Description','Type','Amount','Currency','Reference'];
-    const csv = [headers,...rows.map(t=>[t.created_at || '',t.description || '',t.entry_type || t.type || '',t.amount ?? '',account?.currency || '',t.reference || t.id || ''])]
-      .map(row=>row.map(value=>'"'+String(value ?? '').replace(/"/g,'""')+'"').join(',')).join('\\n');
-    const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
-    const url = URL.createObjectURL(blob); const link = document.createElement('a');
-    link.href=url; link.download=`prime-crest-statement-${new Date().toISOString().slice(0,10)}.csv`; link.click(); URL.revokeObjectURL(url);
-    setMessage('Your statement download has started.');
+    if (!rows.length) { setMessage('There are no posted ledger transactions to include in a statement yet.'); return; }
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+    const currency = escapeHtml(account?.currency || '');
+    const money = value => Number(value || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+    const openingBalance = rows.reduce((balance, item) => {
+      const amount = Number(item.amount || 0);
+      const type = String(item.entry_type || item.type || '').toLowerCase();
+      return balance + (type === 'credit' || type === 'deposit' ? -amount : amount);
+    }, Number(account?.balance || 0));
+    const bodyRows = rows.map(item => {
+      const type = String(item.entry_type || item.type || '').toLowerCase();
+      const credit = type === 'credit' || type === 'deposit';
+      const date = item.created_at ? new Date(item.created_at).toLocaleString() : '—';
+      return `<tr><td>${escapeHtml(date)}</td><td>${escapeHtml(item.description || 'Account transaction')}</td><td>${credit?'Credit':'Debit'}</td><td class="amount ${credit?'credit':'debit'}">${credit?'+':'−'}${escapeHtml(money(item.amount))} ${currency}</td><td>${escapeHtml(item.reference || item.id || '—')}</td></tr>`;
+    }).join('');
+    const popup = window.open('', '_blank', 'noopener,noreferrer,width=1000,height=760');
+    if (!popup) { setMessage('Allow pop-ups for this site to prepare your printable PDF statement.'); return; }
+    popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Prime Crest Banking — Account Statement</title><style>
+      @page{size:A4;margin:18mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#17283e;margin:0}
+      header{border-bottom:3px solid #c5a65d;padding-bottom:16px;margin-bottom:20px}h1{font-size:22px;margin:0 0 5px}
+      .muted{color:#687487}.summary{display:flex;gap:28px;margin:20px 0;padding:14px;background:#f5f7fa;border:1px solid #e1e6ed}
+      .summary div{display:grid;gap:5px}.summary b{font-size:15px}table{width:100%;border-collapse:collapse;margin-top:16px}
+      th,td{padding:9px 7px;border-bottom:1px solid #e5e9ef;text-align:left;vertical-align:top}th{background:#17283e;color:#fff;font-size:10px;text-transform:uppercase}
+      .amount{white-space:nowrap;font-weight:700}.credit{color:#167447}.debit{color:#a33b32}
+      footer{margin-top:24px;padding-top:12px;border-top:1px solid #dce2e9;color:#687487;font-size:10px}
+      @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+      </style></head><body><header><h1>Prime Crest Banking</h1><div class="muted">Official account statement · Generated ${escapeHtml(new Date().toLocaleString())}</div></header>
+      <h2>Account activity</h2><div class="summary"><div><span class="muted">Account holder</span><b>${escapeHtml(session?.user?.email || 'Customer')}</b></div>
+      <div><span class="muted">Account number</span><b>${escapeHtml(account?.account_number || '—')}</b></div>
+      <div><span class="muted">Current balance</span><b>${currency} ${escapeHtml(money(account?.balance))}</b></div>
+      <div><span class="muted">Posted entries</span><b>${rows.length}</b></div></div>
+      <p class="muted">This statement includes posted ledger entries only. Pending requests are not shown as completed transactions.</p>
+      <table><thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Amount</th><th>Reference</th></tr></thead><tbody>${bodyRows}</tbody></table>
+      <footer>Generated electronically by Prime Crest Banking. Verify transaction references against your account history.</footer>
+      <script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script></body></html>`);
+    popup.document.close();
+    setMessage('Your statement is ready. Choose “Save as PDF” in the print options to save it as a PDF file.');
   }
 
   async function changePassword(e) {
@@ -1047,7 +1076,7 @@ function App() {
 
       {activeFeature==='savings' && <section className="customer-info-card customer-section feature-panel"><div className="customer-section-heading"><div><p className="eyebrow">PLAN AHEAD</p><h2>Savings goals</h2></div><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div><p className="customer-disclaimer">Set a target and track progress. Creating a goal does not transfer money or change your balance.</p><form className="request-form" onSubmit={createSavingsGoal}><label>Goal name<input required maxLength="80" value={goalForm.title} onChange={e=>setGoalForm(v=>({...v,title:e.target.value}))} placeholder="e.g. Emergency fund"/></label><label>Target amount ({account?.currency||'—'})<input required type="number" min="0.01" step="0.01" value={goalForm.target_amount} onChange={e=>setGoalForm(v=>({...v,target_amount:e.target.value}))} placeholder="Enter target amount"/></label><label>Target date (optional)<input type="date" value={goalForm.target_date} onChange={e=>setGoalForm(v=>({...v,target_date:e.target.value}))}/></label><button disabled={busy}>{busy?'Saving…':'Create savings goal'}</button></form>{savingsGoals.map(goal=><div className="goal-item" key={goal.id}><div className="section-heading"><b>{goal.title}</b><small>{Number(goal.saved_amount||0).toLocaleString()} / {Number(goal.target_amount).toLocaleString()} {account?.currency||''}</small></div><div className="goal-track"><span style={{width:`${Math.min(100,Math.max(0,(Number(goal.saved_amount||0)/Number(goal.target_amount))*100))}%`}}/></div><div className="goal-item-meta"><small>{goal.target_date?`Target date ${new Date(goal.target_date).toLocaleDateString()}`:'No target date set'} · {goal.status}</small><button type="button" className="goal-delete-button" disabled={busy} onClick={()=>deleteSavingsGoal(goal)}>Delete goal</button></div><div className="goal-progress-form"><input aria-label={`Tracked amount for ${goal.title}`} type="number" min="0" max={goal.target_amount} step="0.01" placeholder="Update tracked amount" value={goalProgressDraft[goal.id]??goal.saved_amount??0} onChange={e=>setGoalProgressDraft(v=>({...v,[goal.id]:e.target.value}))}/><button type="button" className="small" disabled={busy} onClick={()=>updateSavingsProgress(goal)}>Update tracker</button></div></div>)}{!savingsGoals.length&&<p>No savings goals yet. Create your first target above.</p>}</section>}
 
-      {activeFeature==='statements' && <section className="customer-info-card customer-section feature-panel"><div className="customer-section-heading"><div><p className="eyebrow">DOCUMENTS</p><h2>Statements & history</h2></div><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div><p>Download a CSV statement of the latest recorded account transactions. It includes only transactions returned by the account ledger.</p><div className="statement-summary"><b>{allTransactions.length}</b><small>Recorded ledger entries available</small></div><button type="button" onClick={downloadStatement} disabled={!allTransactions.length}>Download account statement (CSV)</button></section>}
+      {activeFeature==='statements' && <section className="customer-info-card customer-section feature-panel"><div className="customer-section-heading"><div><p className="eyebrow">DOCUMENTS</p><h2>Statements & history</h2></div><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div><p>Prepare a printable PDF statement of posted ledger transactions. Pending requests are excluded.</p><div className="statement-summary"><b>{allTransactions.length}</b><small>Recorded ledger entries available</small></div><button type="button" onClick={downloadStatement} disabled={!allTransactions.length}>Download account statement (PDF)</button></section>}
 
       {activeFeature==='cards' && <section className="customer-info-card customer-section feature-panel card-management-panel"><div className="customer-section-heading"><div><p className="eyebrow">PAYMENT CARDS</p><h2>Card management</h2></div><button className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div><div className="card-empty-state"><span>▣</span><strong className="card-service-status">CARD SERVICES COMING SOON</strong><b>No payment card is linked to this account</b><p>Card services are not available yet. When Prime Crest Banking connects a supported card provider, eligible card details and controls will appear here.</p><button type="button" className="card-support-button" onClick={()=>{setChatOpen(true);setMessage('You can send a message to our support team here.');}}>Contact Support</button></div></section>}
 
