@@ -37,6 +37,9 @@ function App() {
   const [chatDraft, setChatDraft] = useState('');
   const [adminRequestFilter, setAdminRequestFilter] = useState('all');
   const [requestForm, setRequestForm] = useState({type:'deposit',amount:'',note:''});
+  const [authorizationRequestId, setAuthorizationRequestId] = useState('');
+  const [withdrawalCodeInput, setWithdrawalCodeInput] = useState('');
+  const [withdrawalCodeDrafts, setWithdrawalCodeDrafts] = useState({});
   const [activeMoneyAction, setActiveMoneyAction] = useState(null);
   const [showBalance, setShowBalance] = useState(true);
   const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:''});
@@ -134,7 +137,7 @@ function App() {
         supabase.from('accounts').select('id,user_id,account_number,currency,balance,status')
       ]);
       if (q.error) setMessage(q.error.message); else setPending(q.data || []);
-      const requestsResult = await supabase.from('account_requests').select('id,user_id,account_id,request_type,amount,currency,status,customer_note,admin_note,created_at').order('created_at',{ascending:false}).limit(200);
+      const requestsResult = await supabase.from('account_requests').select('id,user_id,account_id,request_type,amount,currency,status,customer_note,admin_note,created_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').order('created_at',{ascending:false}).limit(200);
       const productRequestsResult = await supabase.from('customer_financial_requests').select('id,user_id,request_type,amount,currency,purpose,status,admin_note,created_at').order('created_at',{ascending:false}).limit(200);
       const notificationsResult = await supabase.from('app_notifications').select('id,event_type,title,body,related_id,created_at,read_at').order('created_at',{ascending:false}).limit(100);
       if (!notificationsResult.error) setAdminNotifications(notificationsResult.data || []);
@@ -185,7 +188,7 @@ function App() {
           if (!goalsResult.error) setSavingsGoals(goalsResult.data || []); else setMessage('Savings goals need the latest database setup before they can be loaded.');
           if (!productRequests.error) setFinancialRequests(productRequests.data || []); else setMessage('Loan and investment applications need the latest database setup before they can be loaded.');
           if (!customerNoticeResult.error) setCustomerNotifications(customerNoticeResult.data || []);
-          const requestRows = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',a.data.id).order('created_at',{ascending:false}).limit(50);
+          const requestRows = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('account_id',a.data.id).order('created_at',{ascending:false}).limit(50);
           if (!requestRows.error) setAccountRequests(requestRows.data || []); else setMessage('Account loaded, but request history is unavailable: ' + requestRows.error.message);
           await loadSupportMessages();
         }
@@ -322,21 +325,66 @@ function App() {
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) { setMessage('Enter a valid amount greater than zero.'); return; }
     setBusy(true); setMessage('');
     try {
-      const { error } = await supabase.from('account_requests').insert({
-        user_id: session.user.id,
-        account_id: account.id,
-        request_type: requestForm.type,
-        amount,
-        currency: account.currency,
-        customer_note: requestForm.note.trim() || null
-      });
+      const { data: created, error } = await supabase.from('account_requests').insert({
+        user_id: session.user.id, account_id: account.id, request_type: requestForm.type,
+        amount, currency: account.currency, customer_note: requestForm.note.trim() || null
+      }).select('id').single();
       if (error) throw error;
       setRequestForm({type:'deposit',amount:'',note:''});
       setActiveMoneyAction(null);
-      const refreshed = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50);
+      const refreshed = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50);
       if (!refreshed.error) setAccountRequests(refreshed.data || []);
-      setMessage(requestForm.type === 'withdrawal' ? 'Your withdrawal request has been submitted to the administrator for review.' : 'Your funding request has been submitted to the administrator for review.');
+      if (requestForm.type === 'withdrawal') {
+        setAuthorizationRequestId(created.id);
+        setWithdrawalCodeInput('');
+        setMessage('Your withdrawal request has been received. The administrator must issue your private authorization code before you can continue.');
+      } else setMessage('Your deposit request has been submitted to the administrator for review.');
     } catch (error) { setMessage(error.message || 'Your request could not be submitted.'); }
+    finally { setBusy(false); }
+  }
+
+  async function verifyWithdrawalAuthorizationCode(e) {
+    e.preventDefault();
+    const code = withdrawalCodeInput.trim().toUpperCase();
+    if (!authorizationRequestId || !/^[A-Z0-9]{6,12}$/.test(code)) { setMessage('Enter the 6–12 character authorization code provided privately by the administrator.'); return; }
+    setBusy(true); setMessage('');
+    try {
+      const {data,error} = await supabase.rpc('verify_withdrawal_authorization_code', {p_request_id:authorizationRequestId,p_code:code});
+      if (error) throw error;
+      if (data !== true) throw new Error('The code is incorrect, expired, revoked or no longer valid. Contact support for a new code.');
+      const refreshed = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50);
+      if (!refreshed.error) setAccountRequests(refreshed.data || []);
+      setAuthorizationRequestId(''); setWithdrawalCodeInput('');
+      setMessage('Authorization verified. Your withdrawal is now available for administrator review.');
+    } catch (error) { setMessage(error.message || 'The authorization code could not be verified.'); }
+    finally { setBusy(false); }
+  }
+
+  async function issueWithdrawalAuthorizationCode(requestId) {
+    if (!isAdmin || !supabase) return;
+    const code = String(withdrawalCodeDrafts[requestId] || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{6,12}$/.test(code)) { setMessage('Enter a code containing 6–12 letters or numbers.'); return; }
+    setBusy(true); setMessage('');
+    try {
+      const {data,error} = await supabase.rpc('admin_issue_withdrawal_authorization_code', {p_request_id:requestId,p_code:code,p_expires_in_minutes:30});
+      if (error) throw error;
+      setAdminRequests(rows=>rows.map(row=>row.id===requestId?{...row,authorization_status:'required',authorization_issued_at:new Date().toISOString(),authorization_expires_at:data,authorization_verified_at:null}:row));
+      setWithdrawalCodeDrafts(current=>({...current,[requestId]:''}));
+      setMessage('Authorization code issued. Share it privately with the customer. It expires in 30 minutes and can only be used once.');
+    } catch (error) { setMessage(error.message || 'The authorization code could not be issued. Run the withdrawal authorization migration first.'); }
+    finally { setBusy(false); }
+  }
+
+  async function revokeWithdrawalAuthorizationCode(requestId) {
+    if (!isAdmin || !supabase) return;
+    if (!window.confirm('Revoke this withdrawal authorization code? The customer will need a new code.')) return;
+    setBusy(true); setMessage('');
+    try {
+      const {error} = await supabase.rpc('admin_revoke_withdrawal_authorization_code',{p_request_id:requestId});
+      if (error) throw error;
+      setAdminRequests(rows=>rows.map(row=>row.id===requestId?{...row,authorization_status:'required',authorization_issued_at:null,authorization_expires_at:null,authorization_verified_at:null}:row));
+      setMessage('The withdrawal authorization code has been revoked.');
+    } catch (error) { setMessage(error.message || 'The authorization code could not be revoked.'); }
     finally { setBusy(false); }
   }
 
@@ -632,7 +680,7 @@ function App() {
       if (!notificationResult.error) setAdminNotifications(notificationResult.data || []);
       if (!financialResult.error) setFinancialRequests(financialResult.data || []);
       const { data, error } = await supabase.from('account_requests')
-        .select('id,user_id,account_id,request_type,amount,currency,status,customer_note,admin_note,created_at')
+        .select('id,user_id,account_id,request_type,amount,currency,status,customer_note,admin_note,created_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at')
         .order('created_at',{ascending:false}).limit(200);
       if (!error) setAdminRequests(data || []);
     };
@@ -659,7 +707,7 @@ function App() {
           return;
         }
         const [requestResult, transactionResult] = await Promise.all([
-          supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at').eq('account_id',currentAccount.id).order('created_at',{ascending:false}).limit(50),
+          supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('account_id',currentAccount.id).order('created_at',{ascending:false}).limit(50),
           supabase.from('account_ledger_entries').select('*').eq('account_id',currentAccount.id).order('created_at',{ascending:false}).limit(500)
         ]);
         if (requestResult.error) throw requestResult.error;
@@ -728,7 +776,7 @@ function App() {
       <div className="drawer-heading">{siteSettings.logo_url ? <img className="brand-logo drawer-brand-logo" src={siteSettings.logo_url} alt=""/> : <div className="bank-mark"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div>}<div><b>{siteSettings.site_name.toUpperCase()}</b><small>{siteSettings.tagline.toUpperCase()}</small></div><button className="drawer-close" onClick={()=>setMenuOpen(false)} aria-label="Close menu">Close</button></div>
       <p className="drawer-label">MENU</p>
       {!session ? <><button className="drawer-link" onClick={()=>{setMode('home');setMenuOpen(false)}}>⌂ <span>Home</span></button><button className="drawer-link" onClick={()=>{setMode('register');setMenuOpen(false)}}>＋ <span>Create an account</span></button><button className="drawer-link" onClick={()=>{setMode('login');setMenuOpen(false)}}>↪ <span>Login</span></button></> :
-      isAdmin ? <><button className="drawer-link" onClick={()=>{document.getElementById('admin-dashboard')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⌂ <span>Dashboard overview</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-applications')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>▤ <span>Applications</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-funding')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>＋ <span>Fund customer</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-customers')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>♙ <span>Customer profiles</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-requests')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⇄ <span>Customer requests</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-support')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}><span className="chat-menu-icon" aria-hidden="true">▱<i></i></span> <span>Live chat support</span></button></> :
+      isAdmin && window.location.pathname.replace(/\/+$/, '') === '/admin' ? <><button className="drawer-link" onClick={()=>{document.getElementById('admin-dashboard')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⌂ <span>Dashboard overview</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-applications')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>▤ <span>Applications</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-funding')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>＋ <span>Fund customer</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-customers')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>♙ <span>Customer profiles</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-requests')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⇄ <span>Customer requests</span></button><button className="drawer-link" onClick={()=>{document.getElementById('admin-support')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}><span className="chat-menu-icon" aria-hidden="true">▱<i></i></span> <span>Live chat support</span></button></> :
       <><button className="drawer-link" onClick={()=>{document.querySelector('.customer-dashboard')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>⌂ <span>My dashboard</span></button><button className="drawer-link" onClick={()=>{document.getElementById('customer-account-details')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>▣ <span>Accounts overview</span></button><button className="drawer-link" onClick={()=>{setMessage('Investment and withdrawal services will be handled separately.');setMenuOpen(false)}}>＋ <span>Services</span></button><button className="drawer-link" onClick={()=>{document.getElementById('customer-activity')?.scrollIntoView({behavior:'smooth'});setMenuOpen(false)}}>↔ <span>Account activity</span></button><button className="drawer-link" onClick={()=>{openSupportChat();setMenuOpen(false)}}><span className="chat-menu-icon" aria-hidden="true">▱<i></i></span> <span>Live chat support</span></button></>}
       <div className="drawer-tools">
         {session && <button className="drawer-tool" type="button" onClick={()=>{loadDashboard();setMenuOpen(false)}} disabled={busy}><span>↻</span> Refresh</button>}
@@ -797,7 +845,7 @@ function App() {
 
     {session && mode !== 'reset-password' && profile && isAdmin && window.location.pathname.replace(/\/+$/, '') === '/admin' && <section className="dashboard admin-control-centre" id="admin-dashboard">
       <div className="dashboard-head"><div><p className="eyebrow">SECURE ADMINISTRATION</p><h1>Admin dashboard</h1><p>Welcome back · {session.user.email}</p></div><span className="admin-secure-label">● Secure session</span></div>
-      <nav className="admin-control-nav" aria-label="Administrator sections">{[['Overview','admin-dashboard'],['Customers','admin-customers'],['Accounts','admin-accounts'],['Transactions','admin-transactions'],['Loans','admin-loans'],['Investments','admin-investments'],['Notifications','admin-notifications'],['Live Support','admin-support'],['Website Settings','admin-website-settings'],['Email Settings','admin-email-settings'],['Branding & Logo','admin-branding-settings'],['Admin & Security','admin-security-settings']].map(([label,target])=><a key={label} href={'#'+target}>{label}</a>)}</nav>
+      <nav className="admin-control-nav" aria-label="Administrator sections">{[['Overview','admin-dashboard'],['Customers','admin-customers'],['Accounts','admin-accounts'],['Transactions','admin-transactions'],['Deposits & Withdrawals','admin-requests'],['Loans','admin-loans'],['Investments','admin-investments'],['Notifications','admin-notifications'],['Live Support','admin-support'],['Website Settings','admin-website-settings'],['Email Settings','admin-email-settings'],['Branding & Logo','admin-branding-settings'],['Admin & Security','admin-security-settings']].map(([label,target])=><a key={label} href={'#'+target}>{label}</a>)}</nav>
       <section className="panel wide admin-settings-panel" id="admin-website-settings"><div className="section-heading"><h2>Website Settings</h2><span>Site-wide controls</span></div><form className="request-form" onSubmit={saveSiteSettings}>
         <label>Website name<input required maxLength="80" value={(settingsDraft || siteSettings).site_name} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),site_name:e.target.value}))}/></label>
         <label>Tagline<input maxLength="120" value={(settingsDraft || siteSettings).tagline} onChange={e=>setSettingsDraft(current=>({...(current || siteSettings),tagline:e.target.value}))}/></label>
@@ -860,6 +908,8 @@ function App() {
               {item.customer_note && <small>Customer note: {item.customer_note}</small>}
               {item.admin_note && <small>Administrator note: {item.admin_note}</small>}
               <small className={`financial-request-status status-${item.status}`}>Status: {item.status}</small>
+              {item.request_type==='withdrawal' && <small className="financial-request-status">Authorization: {item.authorization_status==='verified'?'Verified':item.authorization_issued_at?'Code issued — awaiting customer':'Code required'}</small>}
+              {item.request_type==='withdrawal' && item.status==='pending' && item.authorization_status!=='verified' && <div className="withdrawal-admin-code"><label>Set customer authorization code<input type="text" maxLength="12" minLength="6" value={withdrawalCodeDrafts[item.id] || ''} onChange={e=>setWithdrawalCodeDrafts(current=>({...current,[item.id]:e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12)}))} placeholder="6–12 letters or numbers"/></label><div className="actions"><button type="button" className="small" disabled={busy || (withdrawalCodeDrafts[item.id] || '').length<6} onClick={()=>issueWithdrawalAuthorizationCode(item.id)}>{item.authorization_issued_at?'Regenerate code':'Issue code'}</button>{item.authorization_issued_at && <button type="button" className="small danger" disabled={busy} onClick={()=>revokeWithdrawalAuthorizationCode(item.id)}>Revoke code</button>}</div>{item.authorization_expires_at && <small>Expires {new Date(item.authorization_expires_at).toLocaleString()}</small>}<small>Share the code privately with the customer. Do not post it in public notes.</small></div>}
             </div>
             {item.status==='pending' && <div className="actions">
               <button className="small" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'approved')}>Approve</button>
@@ -953,11 +1003,16 @@ function App() {
           <strong className="account-request-amount">{Number(item.amount||0).toLocaleString()} {item.currency||account?.currency||''}</strong>
           {item.customer_note && <p><small>Your note:</small> {item.customer_note}</p>}
           {item.admin_note && <p><small>Administrator note:</small> {item.admin_note}</p>}
+          {item.request_type==='withdrawal' && item.status==='pending' && item.authorization_status==='required' && <p className="account-request-payout-note">{item.authorization_issued_at ? 'Authorization code issued. Enter the code shared privately by the administrator.' : 'Waiting for the administrator to issue your authorization code.'}</p>}
+          {item.request_type==='withdrawal' && item.status==='pending' && item.authorization_status==='verified' && <p className="account-request-payout-note">Authorization verified. Waiting for administrator review.</p>}
+          {item.request_type==='withdrawal' && item.status==='pending' && item.authorization_status==='required' && <button type="button" className="small secondary" onClick={()=>{setAuthorizationRequestId(item.id);setWithdrawalCodeInput('');}}>Enter authorization code</button>}
           {item.reviewed_at && <small className="account-request-reviewed">Reviewed {new Date(item.reviewed_at).toLocaleString()}</small>}
           {item.request_type==='withdrawal' && item.status==='approved' && <p className="account-request-payout-note">Approved for review. This status does not confirm that the external payout has been sent.</p>}
           {item.request_type==='deposit' && item.status==='pending' && <p className="account-request-payout-note">Waiting for the administrator to verify receipt.</p>}
         </article>)}
       </section>}
+
+      {authorizationRequestId && <section className="customer-info-card customer-section feature-panel" id="withdrawal-authorization-panel"><div className="customer-section-heading"><div><p className="eyebrow">WITHDRAWAL SECURITY</p><h2>Authorization code</h2></div><button type="button" className="small secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');}}>Close</button></div><p className="customer-disclaimer">Enter the one-time code provided privately by the Prime Crest administrator. The code is linked to this withdrawal request and expires after 30 minutes.</p><form className="request-form" onSubmit={verifyWithdrawalAuthorizationCode}><label>Authorization code<input type="text" autoComplete="one-time-code" inputMode="text" maxLength="12" minLength="6" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter your authorization code"/></label><button type="submit" disabled={busy || withdrawalCodeInput.length<6}>{busy?'Verifying…':'Verify authorization code'}</button></form></section>}
 
       {['deposit','withdrawal'].includes(activeMoneyAction) && <section className="customer-info-card customer-section move-money-panel" id="customer-request-panel">
         <div className="customer-section-heading">
