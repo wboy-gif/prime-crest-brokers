@@ -49,7 +49,9 @@ USING (
   )
 );
 REVOKE INSERT, UPDATE, DELETE ON public.withdrawal_verification_stages FROM anon, authenticated;
-GRANT SELECT ON public.withdrawal_verification_stages TO authenticated;
+REVOKE SELECT ON public.withdrawal_verification_stages FROM authenticated;
+GRANT SELECT (id,request_id,user_id,stage_number,status,attempts,issued_by,issued_at,verified_at,reviewed_by,reviewed_at,admin_note,created_at)
+ON public.withdrawal_verification_stages TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.prime_crest_create_withdrawal_stages()
 RETURNS trigger
