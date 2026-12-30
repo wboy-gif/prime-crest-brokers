@@ -40,6 +40,7 @@ function App() {
   const [authorizationRequestId, setAuthorizationRequestId] = useState('');
   const [withdrawalCodeInput, setWithdrawalCodeInput] = useState('');
   const [withdrawalCodeDrafts, setWithdrawalCodeDrafts] = useState({});
+  const [issuedWithdrawalCodes, setIssuedWithdrawalCodes] = useState({});
   const [activeMoneyAction, setActiveMoneyAction] = useState(null);
   const [showBalance, setShowBalance] = useState(true);
   const [directFunding, setDirectFunding] = useState({accountNumber:'',amount:''});
@@ -369,8 +370,8 @@ function App() {
       const {data,error} = await supabase.rpc('admin_issue_withdrawal_authorization_code', {p_request_id:requestId,p_code:code,p_expires_in_minutes:30});
       if (error) throw error;
       setAdminRequests(rows=>rows.map(row=>row.id===requestId?{...row,authorization_status:'required',authorization_issued_at:new Date().toISOString(),authorization_expires_at:data,authorization_verified_at:null}:row));
-      setWithdrawalCodeDrafts(current=>({...current,[requestId]:''}));
-      setMessage('Authorization code issued. Share it privately with the customer. It expires in 30 minutes and can only be used once.');
+      setIssuedWithdrawalCodes(current=>({...current,[requestId]:code}));
+      setMessage('Authorization code issued. Copy the code below and share it privately with the customer. It expires in 30 minutes and can only be used once.');
     } catch (error) { setMessage(error.message || 'The authorization code could not be issued. Run the withdrawal authorization migration first.'); }
     finally { setBusy(false); }
   }
@@ -909,7 +910,7 @@ function App() {
               {item.admin_note && <small>Administrator note: {item.admin_note}</small>}
               <small className={`financial-request-status status-${item.status}`}>Status: {item.status}</small>
               {item.request_type==='withdrawal' && <small className="financial-request-status">Authorization: {item.authorization_status==='verified'?'Verified':item.authorization_issued_at?'Code issued — awaiting customer':'Code required'}</small>}
-              {item.request_type==='withdrawal' && item.status==='pending' && item.authorization_status!=='verified' && <div className="withdrawal-admin-code"><label>Set customer authorization code<input type="text" maxLength="12" minLength="6" value={withdrawalCodeDrafts[item.id] || ''} onChange={e=>setWithdrawalCodeDrafts(current=>({...current,[item.id]:e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12)}))} placeholder="6–12 letters or numbers"/></label><div className="actions"><button type="button" className="small" disabled={busy || (withdrawalCodeDrafts[item.id] || '').length<6} onClick={()=>issueWithdrawalAuthorizationCode(item.id)}>{item.authorization_issued_at?'Regenerate code':'Issue code'}</button>{item.authorization_issued_at && <button type="button" className="small danger" disabled={busy} onClick={()=>revokeWithdrawalAuthorizationCode(item.id)}>Revoke code</button>}</div>{item.authorization_expires_at && <small>Expires {new Date(item.authorization_expires_at).toLocaleString()}</small>}<small>Share the code privately with the customer. Do not post it in public notes.</small></div>}
+              {item.request_type==='withdrawal' && item.status==='pending' && item.authorization_status!=='verified' && <div className="withdrawal-admin-code"><label>Set customer authorization code<input type="text" maxLength="12" minLength="6" value={withdrawalCodeDrafts[item.id] || ''} onChange={e=>setWithdrawalCodeDrafts(current=>({...current,[item.id]:e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12)}))} placeholder="6–12 letters or numbers"/></label><div className="actions"><button type="button" className="small" disabled={busy || (withdrawalCodeDrafts[item.id] || '').length<6} onClick={()=>issueWithdrawalAuthorizationCode(item.id)}>{item.authorization_issued_at?'Regenerate code':'Issue code'}</button>{item.authorization_issued_at && <button type="button" className="small danger" disabled={busy} onClick={()=>revokeWithdrawalAuthorizationCode(item.id)}>Revoke code</button>}</div>{item.authorization_expires_at && <small>Expires {new Date(item.authorization_expires_at).toLocaleString()}</small>}{issuedWithdrawalCodes[item.id] && <div className="withdrawal-issued-code"><span>Issued code — copy and share privately</span><strong>{issuedWithdrawalCodes[item.id]}</strong><button type="button" className="small secondary" onClick={()=>navigator.clipboard?.writeText(issuedWithdrawalCodes[item.id])}>Copy code</button></div>}<small>For security, the code is shown here only immediately after issuing. If you leave or refresh this page, regenerate it to obtain a new code.</small></div>}
             </div>
             {item.status==='pending' && <div className="actions">
               <button className="small" disabled={busy || (item.request_type==='withdrawal' && item.authorization_status==='required')} title={item.request_type==='withdrawal' && item.authorization_status==='required'?'Customer authorization must be verified first':''} onClick={()=>reviewAccountRequest(item.id,'approved')}>{item.request_type==='withdrawal' && item.authorization_status==='required'?'Awaiting code':'Approve'}</button>
