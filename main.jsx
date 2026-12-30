@@ -1230,7 +1230,7 @@ function App() {
       {message && <p className="message">{message}</p>}
     </section>}
 
-    {session && mode !== 'reset-password' && profile && !isAdmin && authorizationRequestId && <section className="customer-dashboard withdrawal-verification-page">
+    {session && mode !== 'reset-password' && profile && authorizationRequestId && <section className="customer-dashboard withdrawal-verification-page">
       <header className="customer-dashboard-head approved-customer-header">
         <div className="approved-brand-row"><div className="approved-brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div><div className="approved-brand-name">{siteSettings.site_name}</div></div>
         <div className="approved-greeting"><span>WITHDRAWAL APPLICATION</span><h1>Authorization code</h1><p>Enter the private authorization code issued for your withdrawal request.</p></div>
