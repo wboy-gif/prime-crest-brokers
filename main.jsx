@@ -513,7 +513,7 @@ function App() {
       const {error} = await supabase.from('customer_financial_requests').insert({user_id:session.user.id,account_id:account.id,request_type:financialRequestForm.type,amount,currency:account.currency,purpose:financialRequestForm.purpose.trim() || null});
       if (error) throw error;
       setFinancialRequestForm({type:financialRequestForm.type,amount:'',purpose:''});
-      const refreshed = await supabase.from('customer_financial_requests').select('id,request_type,amount,currency,purpose,status,admin_note,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false}).limit(50);
+      const refreshed = await fetchFinancialRequests(session.user.id, 50);
       if (!refreshed.error) setFinancialRequests(refreshed.data || []);
       setMessage(`${financialRequestForm.type==='loan'?'Loan':'Investment'} application submitted for administrator review. No funds have been deducted or credited.`);
     } catch(error) { setMessage(error.message || 'Your application could not be submitted. Run the latest Supabase setup if this feature is not available yet.'); }
@@ -739,7 +739,7 @@ function App() {
     const refreshRequests = async () => {
       const [notificationResult, financialResult] = await Promise.all([
         supabase.from('app_notifications').select('id,event_type,title,body,related_id,created_at,read_at').order('created_at',{ascending:false}).limit(100),
-        supabase.from('customer_financial_requests').select('id,user_id,request_type,amount,currency,purpose,status,admin_note,created_at').order('created_at',{ascending:false}).limit(200)
+        fetchFinancialRequests(null, 200)
       ]);
       if (!notificationResult.error) setAdminNotifications(notificationResult.data || []);
       if (!financialResult.error) setFinancialRequests(financialResult.data || []);
@@ -1058,6 +1058,18 @@ function App() {
       </section>
 
       {['loan','investment'].includes(activeFeature) && <section className="customer-info-card customer-section feature-panel" id="financial-application-panel"><div className="customer-section-heading"><div><p className="eyebrow">CUSTOMER APPLICATION</p><h2>{activeFeature==='loan'?'Loan application':'Investment application'}</h2></div><button type="button" className="small secondary" onClick={()=>setActiveFeature('')}>Close</button></div><p className="customer-disclaimer">This is an application for review, not an approved loan or investment contract. No money is deducted or credited when you submit it. Rates, terms and outcomes must be confirmed separately in writing.</p><form className="request-form" onSubmit={submitFinancialRequest}><label>Amount ({account?.currency || '—'})<input type="number" min="0.01" step="0.01" required value={financialRequestForm.amount} onChange={e=>setFinancialRequestForm(v=>({...v,amount:e.target.value}))} placeholder="Enter requested amount"/></label><label>Purpose / details<textarea rows="3" maxLength="1000" value={financialRequestForm.purpose} onChange={e=>setFinancialRequestForm(v=>({...v,purpose:e.target.value}))} placeholder={activeFeature==='loan'?'Explain what the loan is for':'Tell us what you would like to invest in'}/></label><button disabled={busy}>{busy?'Submitting…':`Submit ${activeFeature} application`}</button></form></section>}
+
+      {financialRequests.length > 0 && <section className="customer-info-card customer-section account-request-history" id="customer-financial-history">
+        <div className="customer-section-heading"><div><p className="eyebrow">APPLICATION TRACKER</p><h2>Loans & investments</h2></div><span className="request-history-count">{financialRequests.length}</span></div>
+        <p className="customer-disclaimer">Application approval is separate from loan disbursement. A loan is credited only after the administrator completes the disbursement step.</p>
+        {financialRequests.map(item=><article className="account-request-item" key={item.id}>
+          <div className="account-request-item-top"><div><b>{item.request_type==='loan'?'Loan application':'Investment application'}</b><small>{new Date(item.created_at).toLocaleString()}</small></div><span className={`account-request-status ${item.status||'pending'}`}>{item.status||'pending'}</span></div>
+          <strong className="account-request-amount">{Number(item.amount||0).toLocaleString()} {item.currency||account?.currency||''}</strong>
+          {item.request_type==='loan' && item.status==='approved' && <p className="account-request-payout-note">Disbursement: {item.disbursement_status==='disbursed'?'Completed':item.disbursement_status==='legacy_review_required'?'Previous approval — contact support to confirm funding':item.disbursement_status==='pending'?'Approved; awaiting disbursement':'Not available'}</p>}
+          {item.disbursed_at && <small className="account-request-reviewed">Disbursed {new Date(item.disbursed_at).toLocaleString()}</small>}
+          {item.admin_note && <p><small>Administrator note:</small> {item.admin_note}</p>}
+        </article>)}
+      </section>}
 
       {accountRequests.length > 0 && <section className="customer-info-card customer-section account-request-history" id="customer-request-history">
         <div className="customer-section-heading"><div><p className="eyebrow">REQUEST TRACKER</p><h2>Deposit & withdrawal requests</h2></div><span className="request-history-count">{accountRequests.length}</span></div>
