@@ -1167,3 +1167,63 @@ button:not(.secondary):not(.danger):not(.outline-light):not(.back):not(.switch):
  :root .admin-control-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
  :root .customer-dashboard{background:#fff}
 }
+
+/* Prime Crest Banking: screenshot-matched warm ivory, champagne gold and espresso */
+:root{color-scheme:light!important;--pc-ivory:#f5f3ed;--pc-paper:#fffefa;--pc-gold:#d4b968;--pc-gold-deep:#a77d22;--pc-espresso:#2b2416;--pc-ink:#29271f;--pc-muted:#777366;background:var(--pc-ivory)!important;color:var(--pc-ink)!important}
+html,body,.shell,.dashboard,.customer-dashboard,.customer-page,.page-shell{background:var(--pc-ivory)!important;color:var(--pc-ink)!important}
+.top{background:var(--pc-ivory)!important;border-bottom:1px solid #cdbb83!important}
+.brand,.brand span,.eyebrow,.dashboard-head .eyebrow,.customer-dashboard-head .eyebrow,.customer-section-heading .eyebrow{color:var(--pc-gold-deep)!important}
+button,.button,.primary-button,.btn-primary,.customer-shortcuts button,.request-form>button{background:linear-gradient(135deg,#e1cb82,#b98d2e)!important;color:#302714!important;border:1px solid #d0b15b!important}
+.secondary,button.secondary,.btn-secondary{background:#fffdf7!important;color:#72571b!important;border:1px solid #dfd1a9!important}
+a,.text-link,.back,.switch{color:#9b7728!important}
+.hero,.hero-showcase{background:linear-gradient(120deg,#2b2416 0%,#44351b 60%,#8a6925 125%)!important;color:#fff!important;border:1px solid #b99a4b!important}
+.hero h1,.hero h2,.hero p,.hero .eyebrow,.hero-showcase .eyebrow{color:#fff!important}
+.hero .eyebrow,.market-chip span,.chart-value{color:#e8d38d!important}
+.hero button,.hero .button{background:#fffdf7!important;color:#8a6925!important}
+.hero-visual{background:#2b2416df!important;border-color:#c8a84f!important}
+.people-feature,.cards article,.panel,.stats article,.customer-info-card,.customer-recent-card,.admin-control-centre>.panel,.admin-settings-panel,.settings-card,.auth-card,.form-card{background:var(--pc-paper)!important;border-color:#e5dcc5!important;color:var(--pc-ink)!important}
+.people-feature h2,.section-heading h2,.customer-section-heading h2,.customer-recent-card h2,.dashboard-head h1,.admin-control-centre .section-heading h2,.auth-card h1,.auth-card h2{color:var(--pc-ink)!important}
+.people-feature p:not(.eyebrow),.cards p,.panel p,.dashboard-head p:not(.eyebrow),.customer-dashboard-head p:last-child,.customer-info-card>p,.customer-disclaimer,.customer-recent-card>p{color:var(--pc-muted)!important}
+input,select,textarea,.panel input,.request-form input,.request-form select,.admin-control-centre .customer-search{background:#fffefa!important;border-color:#ded5bd!important;color:var(--pc-ink)!important}
+input:focus,select:focus,textarea:focus{outline:2px solid #d4b96855!important;border-color:#b99136!important}
+.notice{background:#fbf5e4!important;border-color:#e6d6a8!important;color:#68521d!important}
+.message{background:#edf5e9!important;border-color:#d2e2c9!important;color:#315d35!important}
+.person,.customer-list-row{border-bottom-color:#eee8d9!important}
+.person small,.customer-list-row small,.hint,.section-heading span{color:#827d70!important}
+.status{background:#f3efe4!important;color:#655b43!important}.status.approved{background:#e8f2e6!important;color:#35663a!important}.status.pending{background:#fbf2d9!important;color:#80621d!important}
+.stats strong,.customer-metric{color:var(--pc-gold-deep)!important}
+.customer-balance-card{background:radial-gradient(circle at 88% 15%,#80632966,transparent 37%),linear-gradient(125deg,#211d13 0%,#352b18 58%,#51401f 100%)!important;border:1px solid #8f753a!important;box-shadow:0 14px 30px #382b151f!important;color:#fff!important}
+.customer-balance-card>strong,.balance-card-bottom b{color:#fff!important}.balance-card-top,.balance-card-bottom small{color:#e8dfc7!important}.balance-card-bottom{border-top-color:#cdbb8355!important}
+.balance-visibility{background:#ffffff18!important;border-color:#d9c58b!important;color:#fff!important}
+.customer-shortcuts button{background:#fffefa!important;border-color:#e5dfd0!important;color:#9b7728!important;box-shadow:0 5px 15px #392d120b!important}.customer-shortcuts button>span:last-child{color:var(--pc-ink)!important}
+.customer-shortcuts .shortcut-symbol,.customer-card-icon{background:#f4efdf!important;color:#9b7728!important}
+.customer-recent-card,.customer-info-card{background:#fffefa!important;border-color:#e5dfd0!important;color:var(--pc-ink)!important}
+.customer-list-row b,.customer-account-details b{color:var(--pc-ink)!important}.customer-list-row small,.customer-account-details small{color:#827d70!important}
+.customer-account-details>div{background:#f7f4ec!important;border:1px solid #e9e1ce!important}
+.customer-request-tabs button{background:#f4f0e5!important;color:#73591e!important;border:1px solid #e5d9b8!important}
+.customer-request-tabs button.active,.request-form>button{background:linear-gradient(135deg,#e1cb82,#b98d2e)!important;color:#302714!important}
+.customer-promo-banner{background:linear-gradient(115deg,#2b2416,#59431c 70%,#a27b2a)!important;border-color:#c4a34c!important}.customer-promo-eyebrow{color:#f0dc9d!important}.customer-promo-copy p{color:#fff8e6!important}.customer-promo-copy button{background:#fffefa!important;color:#765719!important}
+.goal-track span,.monthly-chart-legend .income-dot,.monthly-chart-bars .income-bar,.monthly-chart-legend .spending-dot,.monthly-chart-bars .spending-bar{background:#c7a64f!important}
+.monthly-chart{border-bottom-color:#e8e0ce!important}.monthly-chart-totals>div,.statement-summary{background:#f7f3e9!important}
+.approved-bottom-nav{background:#fffefa!important;border-top:1px solid #e4dac1!important;box-shadow:0 -5px 18px #392d1209!important}
+.approved-bottom-nav button{background:transparent!important;color:#827d70!important;border-color:transparent!important}.approved-bottom-nav button.active{background:transparent!important;color:#9b7728!important;border-bottom:3px solid #d4b968!important}
+.bank-drawer{background:linear-gradient(180deg,#fffefa,#f3eddd)!important;border-color:#e0d2ad!important}.drawer-link{color:#554522!important}.drawer-link:hover,.drawer-link:focus-visible{background:#eee3c3!important;border-color:#d6c18a!important;color:#6c5117!important}
+.floating-support-button{background:linear-gradient(135deg,#e1cb82,#b98d2e)!important;color:#302714!important;border:1px solid #d0b15b!important}
+.dashboard-head{background:linear-gradient(110deg,#fffefa,#f5f0e3)!important;border:1px solid #e5dcc5!important;box-shadow:0 7px 22px #392d1208!important}
+.admin-control-nav{background:#fffefa!important;border-color:#e5dcc5!important;box-shadow:0 7px 20px #392d120b!important}.admin-control-nav a{background:#f7f3e9!important;border:1px solid #e8dfca!important;color:#72571b!important}
+.admin-control-nav a:hover,.admin-control-nav a:focus-visible,.admin-control-nav a[href="#admin-dashboard"]{background:linear-gradient(135deg,#e1cb82,#b98d2e)!important;color:#302714!important;border-color:#d0b15b!important}
+.admin-control-centre .section-heading{border-bottom-color:#eee8d9!important}.admin-control-centre .panel p{color:var(--pc-muted)!important}
+.admin-control-centre .request-form label,.admin-control-centre .customer-search-label{color:#51452a!important}
+.admin-control-centre .stats article{background:linear-gradient(145deg,#fffefa,#f7f3e9)!important;border-color:#e5dcc5!important}.admin-control-centre .stats strong{color:#9b7728!important}
+.admin-control-centre .person{border-bottom-color:#eee8d9!important;color:var(--pc-ink)!important}.admin-control-centre .person b,.admin-control-centre .admin-security-grid b{color:#51401f!important}.admin-control-centre .person small,.admin-control-centre .hint{color:#827d70!important}
+.admin-control-centre .admin-security-grid>div,.admin-control-centre .admin-activity,.admin-control-centre .support-chat-list,.admin-control-centre .support-chat-thread{background:#f8f5ed!important;border-color:#e8dfca!important}
+.admin-control-centre .withdrawal-admin-code{background:#f7f2e5!important;border-color:#e4d6b3!important}.admin-control-centre .withdrawal-issued-code{background:#302817!important;border-color:#9b7b34!important}.admin-control-centre .withdrawal-issued-code strong{color:#e8d18b!important}
+.admin-control-centre button:not(.danger):not(.secondary){background:linear-gradient(135deg,#e1cb82,#b98d2e)!important;color:#302714!important}
+.admin-control-centre button.secondary{background:#f4efdf!important;color:#73591e!important;border:1px solid #e5d9b8!important}.admin-control-centre button.danger{background:#fff1f2!important;color:#a12d43!important;border:1px solid #f0cbd2!important}
+.admin-control-centre .support-chat-person.active{background:linear-gradient(135deg,#e1cb82,#b98d2e)!important;color:#302714!important}
+.admin-control-centre .chat-bubble,.admin-control-centre .chat-bubble.admin{background:#f4efdf!important;border-color:#e5d9b8!important;color:#51401f!important}
+.admin-secure-label{color:#8a6925!important;background:#f8f1df!important;border-color:#e6d6a8!important}
+.admin-fund-box{background:#f8f3e5!important;border-color:#e3d4ac!important}.admin-fund-box>b{color:#8a6925!important}.admin-fund-fields input{background:#fffefa!important;border-color:#ded5bd!important;color:var(--pc-ink)!important}.admin-fund-box>small{color:#827d70!important}
+.auth-page,.login-page,.register-page{background:linear-gradient(160deg,#fffefa,#f3efe5)!important}.auth-card button,.login-page button,.register-page button{background:linear-gradient(135deg,#e1cb82,#b98d2e)!important;color:#302714!important}
+footer{background:#fffefa!important;color:#827d70!important;border-top:1px solid #e8e0ce!important}
+@media(max-width:700px){.shell,.customer-dashboard{background:var(--pc-ivory)!important}.customer-info-card{background:#fffefa!important}.admin-control-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
