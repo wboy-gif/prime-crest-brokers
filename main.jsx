@@ -125,6 +125,20 @@ function App() {
     loadDashboard();
   }, [session]);
 
+  async function fetchFinancialRequests(userId = null, limit = 50) {
+    let query = supabase.from('customer_financial_requests')
+      .select('id,user_id,request_type,amount,currency,purpose,status,admin_note,created_at,disbursement_status,disbursed_at');
+    if (userId) query = query.eq('user_id', userId);
+    let result = await query.order('created_at', {ascending:false}).limit(limit);
+    if (result.error && /disbursement_status|disbursed_at/i.test(result.error.message || '')) {
+      let legacyQuery = supabase.from('customer_financial_requests')
+        .select('id,user_id,request_type,amount,currency,purpose,status,admin_note,created_at');
+      if (userId) legacyQuery = legacyQuery.eq('user_id', userId);
+      result = await legacyQuery.order('created_at', {ascending:false}).limit(limit);
+    }
+    return result;
+  }
+
   async function loadDashboard() {
     if (!session || !supabase) return;
     setBusy(true);
@@ -141,7 +155,7 @@ function App() {
       ]);
       if (q.error) setMessage(q.error.message); else setPending(q.data || []);
       const requestsResult = await supabase.from('account_requests').select('id,user_id,account_id,request_type,amount,currency,status,customer_note,admin_note,created_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').order('created_at',{ascending:false}).limit(200);
-      const productRequestsResult = await supabase.from('customer_financial_requests').select('id,user_id,request_type,amount,currency,purpose,status,admin_note,created_at,disbursement_status,disbursed_at').order('created_at',{ascending:false}).limit(200);
+      const productRequestsResult = await fetchFinancialRequests(null, 200);
       const notificationsResult = await supabase.from('app_notifications').select('id,event_type,title,body,related_id,created_at,read_at').order('created_at',{ascending:false}).limit(100);
       if (!notificationsResult.error) setAdminNotifications(notificationsResult.data || []);
       if (!productRequestsResult.error) setFinancialRequests(productRequestsResult.data || []);
@@ -185,7 +199,7 @@ function App() {
           if (!tx.error) { setAllTransactions(tx.data || []); setTransactions((tx.data || []).slice(0,10)); } else setMessage('Account loaded, but transaction history could not be loaded: ' + tx.error.message);
           const [goalsResult, productRequests, customerNoticeResult] = await Promise.all([
             supabase.from('customer_savings_goals').select('id,title,target_amount,saved_amount,target_date,status,created_at').eq('user_id',uid).order('created_at',{ascending:false}),
-            supabase.from('customer_financial_requests').select('id,request_type,amount,currency,purpose,status,admin_note,created_at,disbursement_status,disbursed_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(50),
+            fetchFinancialRequests(uid, 50),
             supabase.from('app_notifications').select('id,event_type,title,body,related_id,created_at,read_at').order('created_at',{ascending:false}).limit(100)
           ]);
           if (!goalsResult.error) setSavingsGoals(goalsResult.data || []); else setMessage('Savings goals need the latest database setup before they can be loaded.');
