@@ -894,3 +894,10 @@ button:not(.secondary):not(.danger):not(.outline-light):not(.back):not(.switch):
 .hero:not(.hero-showcase){background:linear-gradient(120deg,var(--brand-primary,#17283e),color-mix(in srgb,var(--brand-primary,#17283e) 78%,#ffffff));}
 .hero .eyebrow,.customer-dashboard-head .eyebrow,.customer-section-heading .eyebrow{color:var(--brand-accent,#c5a65d)}
 .brand-logo{border-radius:6px}
+
+/* Secure admin-issued withdrawal authorization controls */
+:root .withdrawal-admin-code{display:grid;gap:9px;margin:12px 0;padding:12px;border:1px solid #e3d8c2;border-radius:11px;background:#faf8f2}
+:root .withdrawal-admin-code label{display:grid;gap:6px;font-size:12px;font-weight:700}
+:root .withdrawal-admin-code input{width:100%;min-width:0;padding:10px;border:1px solid #d8d2c6;border-radius:8px;background:#fff;color:#17283e;font:inherit}
+:root .withdrawal-admin-code>small{color:#73766f;font-size:11px;line-height:1.45}
+@media(max-width:520px){:root .withdrawal-admin-code{padding:10px}:root .withdrawal-admin-code .actions{flex-wrap:wrap}}
