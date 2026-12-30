@@ -4,7 +4,6 @@ import { createRoot } from 'react-dom/client';
 import { supabase, isSupabaseConfigured } from './supabase.js';
 import './style.css';
 
-const DEFAULT_INTERNATIONAL_WITHDRAWAL_STEPS = [{"id":1,"title":"International transfer compliance review","description":"Review applicable international transfer requirements. No IMF-issued customer code is implied.","enabled":true},{"id":2,"title":"VAT assessment","description":"Determine whether VAT applies and show the actual tax calculation, if applicable.","enabled":true},{"id":3,"title":"Customer identity verification","description":"Confirm the customer's identity using approved verification records.","enabled":true},{"id":4,"title":"Beneficiary verification","description":"Confirm the recipient's name and account ownership.","enabled":true},{"id":5,"title":"International bank details verification","description":"Validate the destination bank and account details.","enabled":true},{"id":6,"title":"SWIFT/BIC verification","description":"Check the receiving bank's SWIFT/BIC identifier where required.","enabled":true},{"id":7,"title":"IBAN verification","description":"Validate the IBAN where the destination country and bank use one.","enabled":true},{"id":8,"title":"Anti-fraud screening","description":"Review the transaction for suspicious activity and unusual patterns.","enabled":true},{"id":9,"title":"Regulatory compliance screening","description":"Complete applicable sanctions and regulatory checks.","enabled":true},{"id":10,"title":"Currency conversion assessment","description":"Show the exchange rate, converted amount and actual conversion costs.","enabled":true},{"id":11,"title":"Withdrawal authorization","description":"Verify the unique, single-use code issued for this withdrawal.","enabled":true},{"id":12,"title":"Final withdrawal approval","description":"Complete authorized review before any payout is marked as completed.","enabled":true}];
 
 function App() {
   const [session, setSession] = useState(null);
@@ -41,10 +40,6 @@ function App() {
   const [chatDraft, setChatDraft] = useState('');
   const [adminRequestFilter, setAdminRequestFilter] = useState('all');
   const [requestForm, setRequestForm] = useState({type:'deposit',amount:'',note:'',beneficiary_name:'',beneficiary_bank:'',beneficiary_account_number:'',beneficiary_country:'',withdrawal_method:'International bank transfer',bank_swift_bic:'',beneficiary_iban:''});
-  const [customerWithdrawalStages,setCustomerWithdrawalStages]=useState([]);
-  const [adminWithdrawalStages,setAdminWithdrawalStages]=useState([]);
-  const [stageCodeDrafts,setStageCodeDrafts]=useState({});
-  const [stageNotes,setStageNotes]=useState({});
   const [authorizationRequestId, setAuthorizationRequestId] = useState('');
   const [withdrawalCodeInput, setWithdrawalCodeInput] = useState('');
   const [withdrawalCodeDrafts, setWithdrawalCodeDrafts] = useState({});
@@ -57,8 +52,6 @@ function App() {
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('prime-crest-theme') || 'light'; } catch { return 'light'; } });
   const [siteSettings, setSiteSettings] = useState({site_name:'Prime Crest Banking',tagline:'Secure digital banking',welcome_message:'Welcome to Prime Crest Banking',support_email:'',support_phone:'',logo_url:'',brand_primary:'#071d55',brand_accent:'#087fe8',email_sender_name:'Prime Crest Banking',email_reply_to:''});
   const [settingsDraft, setSettingsDraft] = useState(null);
-  const [withdrawalSteps, setWithdrawalSteps] = useState(DEFAULT_INTERNATIONAL_WITHDRAWAL_STEPS);
-  const [withdrawalStepsDraft, setWithdrawalStepsDraft] = useState(DEFAULT_INTERNATIONAL_WITHDRAWAL_STEPS);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -75,7 +68,6 @@ function App() {
       if (error) return;
       const values = Object.fromEntries((data || []).map(row => [row.setting_key, row.setting_value]));
       setSiteSettings(current => ({...current,...Object.fromEntries(Object.entries(values).filter(([key])=>key!=='international_withdrawal_steps').map(([key,value]) => [key, typeof value === 'string' ? value : String(value ?? '')])),brand_primary:'#071d55',brand_accent:'#087fe8'}));
-      try { const parsed = JSON.parse(values.international_withdrawal_steps || 'null'); if (Array.isArray(parsed) && parsed.length === 12) { setWithdrawalSteps(parsed); setWithdrawalStepsDraft(parsed); } } catch {}
     });
   }, []);
 
@@ -84,20 +76,6 @@ function App() {
     document.documentElement.style.setProperty('--brand-primary', siteSettings.brand_primary || '#17283e');
     document.documentElement.style.setProperty('--brand-accent', siteSettings.brand_accent || '#c5a65d');
   }, [siteSettings]);
-
-  async function saveInternationalWithdrawalSteps(event) {
-    event.preventDefault();
-    if (!isAdmin || !supabase) return;
-    if (!Array.isArray(withdrawalStepsDraft) || withdrawalStepsDraft.length !== 12 || withdrawalStepsDraft.some(step=>!String(step.title||'').trim() || !String(step.description||'').trim())) { setMessage('All 12 stages need a title and description.'); return; }
-    setBusy(true); setMessage('');
-    try {
-      const {error} = await supabase.from('site_settings').upsert({setting_key:'international_withdrawal_steps',setting_value:JSON.stringify(withdrawalStepsDraft)},{onConflict:'setting_key'});
-      if (error) throw error;
-      setWithdrawalSteps(withdrawalStepsDraft);
-      setMessage('International withdrawal stages saved and published for customers.');
-    } catch (error) { setMessage('Could not save withdrawal stages: '+error.message+'. Confirm the website-settings migration has been run.'); }
-    finally { setBusy(false); }
-  }
 
   async function saveSiteSettings(event) {
     event.preventDefault();
@@ -182,7 +160,7 @@ function App() {
       const notificationsResult = await supabase.from('app_notifications').select('id,event_type,title,body,related_id,created_at,read_at').order('created_at',{ascending:false}).limit(100);
       if (!notificationsResult.error) setAdminNotifications(notificationsResult.data || []);
       if (!productRequestsResult.error) setFinancialRequests(productRequestsResult.data || []);
-      if (requestsResult.error) setMessage('Customer data loaded, but account requests could not be read: ' + requestsResult.error.message);
+      if (requestsResult.error) { setAdminRequests([]); setMessage('Customer data loaded, but account requests could not be read: ' + requestsResult.error.message); }
       else setAdminRequests(requestsResult.data || []);
       if (c.error) setMessage(c.error.message);
       else {
@@ -376,17 +354,12 @@ function App() {
       setActiveMoneyAction(null);
       if (requestForm.type === 'withdrawal') {
         const submittedAt = new Date().toISOString();
-        setAccountRequests(current=>[{id:created.id,request_type:'withdrawal',amount,currency:account.currency,status:'pending',customer_note:requestForm.note.trim()||null,created_at:submittedAt},...current]);
+        setAccountRequests(current=>[{id:created.id,request_type:'withdrawal',amount,currency:account.currency,status:'pending',authorization_status:'required',authorization_issued_at:null,customer_note:requestForm.note.trim()||null,beneficiary_name:requestForm.beneficiary_name.trim(),created_at:submittedAt},...current]);
         setAuthorizationRequestId(created.id);
         setWithdrawalCodeInput('');
-        setCustomerWithdrawalStages([]);
-        setRequestForm({type:'deposit',amount:'',note:'',beneficiary_name:'',beneficiary_bank:'',beneficiary_account_number:'',beneficiary_country:'',withdrawal_method:'International bank transfer',bank_swift_bic:'',beneficiary_iban:''});
         setMessage('');
-        const stages=await supabase.from('withdrawal_verification_stages').select('id,request_id,user_id,stage_number,status,attempts,issued_by,issued_at,verified_at,reviewed_by,reviewed_at,admin_note,created_at').eq('request_id',created.id).order('stage_number');
-        if(stages.error) throw stages.error;
-        setCustomerWithdrawalStages(stages.data||[]);
-        if((stages.data||[]).length===0) setMessage('Your application was submitted, but the authorization code is not available yet. Please refresh or contact support.');
       } else {
+        const refreshed = await supabase.from('account_requests')      } else {
         const refreshed = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,admin_note,created_at,reviewed_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('account_id',account.id).order('created_at',{ascending:false}).limit(50);
         if (!refreshed.error) setAccountRequests(refreshed.data || []);
         setRequestForm({type:'deposit',amount:'',note:'',beneficiary_name:'',beneficiary_bank:'',beneficiary_account_number:'',beneficiary_country:'',withdrawal_method:'International bank transfer',bank_swift_bic:'',beneficiary_iban:''});
@@ -396,11 +369,25 @@ function App() {
     finally { setBusy(false); }
   }
 
-  async function verifyWithdrawalAuthorizationCode(e){e.preventDefault();const stage=customerWithdrawalStages.filter(x=>x.request_id===authorizationRequestId).sort((a,b)=>a.stage_number-b.stage_number).find(x=>x.status!=='approved');const code=withdrawalCodeInput.trim().toUpperCase();if(!authorizationRequestId||!stage||!/^[A-Z0-9]{6,12}$/.test(code)){setMessage('Enter the 6–12 character code for the current stage.');return;}setBusy(true);setMessage('');try{const {data,error}=await supabase.rpc('verify_my_withdrawal_stage_code',{p_request_id:authorizationRequestId,p_stage_number:stage.stage_number,p_code:code});if(error)throw error;if(data!==true)throw new Error('The code is incorrect or this stage is not available. Contact support if a replacement is needed.');const refreshed=await supabase.from('withdrawal_verification_stages').select('id,request_id,user_id,stage_number,status,attempts,issued_by,issued_at,verified_at,reviewed_by,reviewed_at,admin_note,created_at').eq('request_id',authorizationRequestId).order('stage_number');if(refreshed.error)throw refreshed.error;setCustomerWithdrawalStages(refreshed.data||[]);setWithdrawalCodeInput('');setMessage('Code verified. Please wait for administrator review.');}catch(error){setMessage(error.message||'The stage code could not be verified.');}finally{setBusy(false);}}
-  async function issueWithdrawalStageCode(requestId,stageNumber){const code=String(stageCodeDrafts[requestId+':'+stageNumber]||'').trim().toUpperCase();if(!/^[A-Z0-9]{6,12}$/.test(code)){setMessage('Enter a 6–12 character code.');return;}setBusy(true);setMessage('');try{const {error}=await supabase.rpc('admin_issue_withdrawal_stage_code',{p_request_id:requestId,p_stage_number:stageNumber,p_code:code});if(error)throw error;const {data,error:readError}=await supabase.from('withdrawal_verification_stages').select('id,request_id,user_id,stage_number,status,attempts,issued_by,issued_at,verified_at,reviewed_by,reviewed_at,admin_note,created_at').eq('request_id',requestId).order('stage_number');if(readError)throw readError;setAdminWithdrawalStages(rows=>[...rows.filter(x=>x.request_id!==requestId),...(data||[])]);setMessage('Stage code issued. Share it privately; it is single-use and has no time expiry.');}catch(error){setMessage(error.message||'Could not issue stage code.');}finally{setBusy(false);}}
-  async function reviewWithdrawalStage(requestId,stageNumber,decision){setBusy(true);setMessage('');try{const {error}=await supabase.rpc('admin_review_withdrawal_stage',{p_request_id:requestId,p_stage_number:stageNumber,p_decision:decision,p_note:stageNotes[requestId+':'+stageNumber]||null});if(error)throw error;const {data,error:readError}=await supabase.from('withdrawal_verification_stages').select('id,request_id,user_id,stage_number,status,attempts,issued_by,issued_at,verified_at,reviewed_by,reviewed_at,admin_note,created_at').eq('request_id',requestId).order('stage_number');if(readError)throw readError;setAdminWithdrawalStages(rows=>[...rows.filter(x=>x.request_id!==requestId),...(data||[])]);setMessage(decision==='approved'?'Stage approved. The next stage is now unlocked.':'Stage rejected. Contact the customer with the review outcome.');}catch(error){setMessage(error.message||'Stage review could not be saved.');}finally{setBusy(false);}}
+  async function verifyWithdrawalAuthorizationCode(e){
+    e.preventDefault();
+    const code=withdrawalCodeInput.trim().toUpperCase();
+    if(!authorizationRequestId||!/^[A-Z0-9]{6,12}$/.test(code)){setMessage('Enter the 6–12 character authorization code issued for this withdrawal.');return;}
+    setBusy(true);setMessage('');
+    try{
+      const {data,error}=await supabase.rpc('verify_withdrawal_authorization_code',{p_request_id:authorizationRequestId,p_code:code});
+      if(error)throw error;
+      if(data!==true)throw new Error('The code is incorrect, expired, revoked, or no longer available. Contact support if you need a replacement.');
+      const refreshed=await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('id',authorizationRequestId).single();
+      if(refreshed.error)throw refreshed.error;
+      setAccountRequests(rows=>rows.map(row=>row.id===authorizationRequestId?{...row,...refreshed.data}:row));
+      setWithdrawalCodeInput('');
+      setMessage('Authorization code verified. Your withdrawal is now waiting for final administrator approval.');
+    }catch(error){setMessage(error.message||'The authorization code could not be verified.');}
+    finally{setBusy(false);}
+  }
 
-  async function issueWithdrawalAuthorizationCode(requestId) {
+    async function issueWithdrawalAuthorizationCode(requestId) {
     if (!isAdmin || !supabase) return;
     const code = String(withdrawalCodeDrafts[requestId] || '').trim().toUpperCase();
     if (!/^[A-Z0-9]{6,12}$/.test(code)) { setMessage('Enter a code containing 6–12 letters or numbers.'); return; }
@@ -769,7 +756,8 @@ function App() {
       const { data, error } = await supabase.from('account_requests')
         .select('id,user_id,account_id,request_type,amount,currency,status,customer_note,admin_note,created_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at,beneficiary_name,beneficiary_bank,beneficiary_account_number,beneficiary_country,withdrawal_method,bank_swift_bic,beneficiary_iban')
         .order('created_at',{ascending:false}).limit(200);
-      if (!error) setAdminRequests(data || []);const stageResult=await supabase.from('withdrawal_verification_stages').select('id,request_id,user_id,stage_number,status,attempts,issued_by,issued_at,verified_at,reviewed_by,reviewed_at,admin_note,created_at').order('request_id').order('stage_number');if(!stageResult.error)setAdminWithdrawalStages(stageResult.data||[]);
+      if (!error) setAdminRequests(data || []);
+      else setMessage('Withdrawal requests could not be loaded: '+error.message);
     };
     refreshRequests();
     const timer = setInterval(refreshRequests, 7000);
@@ -1025,16 +1013,19 @@ function App() {
               {item.request_type==='withdrawal'&&<div className="withdrawal-stage-admin">
                 <small>Beneficiary: {item.beneficiary_name||'—'} · {item.beneficiary_bank||'—'} · {item.beneficiary_account_number||'—'} · {item.beneficiary_country||'—'}</small>
                 <small>Method: {item.withdrawal_method||'—'} · SWIFT/BIC: {item.bank_swift_bic||'—'} · IBAN: {item.beneficiary_iban||'—'}</small>
-                {Array.from({length:12},(_,idx)=>idx+1).map(number=>{const stage=adminWithdrawalStages.find(z=>z.request_id===item.id&&z.stage_number===number);const current=adminWithdrawalStages.filter(z=>z.request_id===item.id).find(z=>z.status!=='approved');const active=current?.stage_number===number;return <div className="withdrawal-admin-stage" key={number}>
-                  <b>Stage {String(number).padStart(2,'0')} · {withdrawalSteps.find(z=>Number(z.id)===number)?.title||'Verification'}</b><small>Status: {stage?.status||'Migration required'}</small>
-                  {active&&stage?.status!=='verified'&&stage?.status!=='approved'&&<><label>Issue / replace stage code<input type="text" minLength="6" maxLength="12" value={stageCodeDrafts[item.id+':'+number]||''} onChange={e=>setStageCodeDrafts(v=>({...v,[item.id+':'+number]:e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12)}))}/></label><button type="button" className="small" disabled={busy||(stageCodeDrafts[item.id+':'+number]||'').length<6} onClick={()=>issueWithdrawalStageCode(item.id,number)}>{stage?.status==='code_issued'?'Replace code':'Issue code'}</button></>}
-                  {active&&stage?.status==='verified'&&<><label>Review note (optional)<textarea rows="2" value={stageNotes[item.id+':'+number]||''} onChange={e=>setStageNotes(v=>({...v,[item.id+':'+number]:e.target.value}))}/></label><div className="actions"><button type="button" className="small" disabled={busy} onClick={()=>reviewWithdrawalStage(item.id,number,'approved')}>Approve stage</button><button type="button" className="small danger" disabled={busy} onClick={()=>reviewWithdrawalStage(item.id,number,'rejected')}>Reject stage</button></div></>}
-                  {stage?.admin_note&&<small>Review note: {stage.admin_note}</small>}
-                </div>;})}
+                <small>Authorization status: {item.authorization_status==='verified'?'Code verified':item.authorization_issued_at?'Code issued — awaiting customer verification':'Code not yet issued'}</small>
+                {item.status==='pending'&&item.authorization_status!=='verified'&&<>
+                  <label>Issue or replace authorization code<input type="text" minLength="6" maxLength="12" autoComplete="off" value={withdrawalCodeDrafts[item.id]||''} onChange={e=>setWithdrawalCodeDrafts(v=>({...v,[item.id]:e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12)}))} placeholder="6–12 letters or numbers"/></label>
+                  <button type="button" className="small" disabled={busy||(withdrawalCodeDrafts[item.id]||'').length<6} onClick={()=>issueWithdrawalAuthorizationCode(item.id)}>{item.authorization_issued_at?'Replace authorization code':'Issue authorization code'}</button>
+                  {issuedWithdrawalCodes[item.id]&&<p className="account-request-payout-note">New code (share privately): <b>{issuedWithdrawalCodes[item.id]}</b></p>}
+                  {item.authorization_issued_at&&<button type="button" className="small danger" disabled={busy} onClick={()=>revokeWithdrawalAuthorizationCode(item.id)}>Revoke code</button>}
+                </>}
               </div>}
             </div>
+            {item.status==='pending' && <div className="actions">              </div>}
+            </div>
             {item.status==='pending' && <div className="actions">
-              <button className="small" disabled={busy || (item.request_type==='withdrawal' && item.authorization_status!=='verified')} title={item.request_type==='withdrawal' && item.authorization_status!=='verified'?'All 12 verification stages must be approved first':''} onClick={()=>reviewAccountRequest(item.id,'approved')}>{item.request_type==='withdrawal' && item.authorization_status!=='verified'?'Awaiting 12 stages':'Approve'}</button>
+              <button className="small" disabled={busy || (item.request_type==='withdrawal' && item.authorization_status!=='verified')} title={item.request_type==='withdrawal' && item.authorization_status!=='verified'?'The customer must verify the single authorization code first.':''} onClick={()=>reviewAccountRequest(item.id,'approved')}>{item.request_type==='withdrawal' && item.authorization_status!=='verified'?'Awaiting code verification':'Approve'}</button>
               <button className="small danger" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'rejected')}>Reject</button>
             </div>}
           </div>;
@@ -1139,14 +1130,14 @@ function App() {
           {item.admin_note && <p><small>Administrator note:</small> {item.admin_note}</p>}
           {item.request_type==='withdrawal' && item.status==='pending' && item.authorization_status==='required' && <p className="account-request-payout-note">{item.authorization_issued_at ? 'Authorization code issued. Enter the code shared privately by the administrator.' : 'Waiting for the administrator to issue your authorization code.'}</p>}
           {item.request_type==='withdrawal' && item.status==='pending' && item.authorization_status==='verified' && <p className="account-request-payout-note">Authorization verified. Waiting for administrator review.</p>}
-          {item.request_type==='withdrawal' && item.status==='pending' && <button type="button" className="small secondary" onClick={()=>{setAuthorizationRequestId(item.id);setWithdrawalCodeInput('');}}>View current verification stage</button>}
+          {item.request_type==='withdrawal' && item.status==='pending' && <button type="button" className="small secondary" onClick={()=>{setAuthorizationRequestId(item.id);setWithdrawalCodeInput('');}}>Enter authorization code</button>}
           {item.reviewed_at && <small className="account-request-reviewed">Reviewed {new Date(item.reviewed_at).toLocaleString()}</small>}
           {item.request_type==='withdrawal' && item.status==='approved' && <p className="account-request-payout-note">Approved for review. This status does not confirm that the external payout has been sent.</p>}
           {item.request_type==='deposit' && item.status==='pending' && <p className="account-request-payout-note">Waiting for the administrator to verify receipt.</p>}
         </article>)}
       </section>}
 
-      {authorizationRequestId&&<section className="customer-info-card customer-section feature-panel" id="withdrawal-authorization-panel"><div className="customer-section-heading"><div><p className="eyebrow">INTERNATIONAL WITHDRAWAL</p><h2>Withdrawal verification</h2></div><button type="button" className="small secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');}}>Close</button></div>{(()=>{const requestStages=customerWithdrawalStages.filter(x=>x.request_id===authorizationRequestId).sort((a,b)=>a.stage_number-b.stage_number);const stage=requestStages.find(x=>x.status!=='approved');if(!stage)return <p>{requestStages.length===12?'All verification stages are approved. Your withdrawal is awaiting final administrator review.':'Verification details are not available yet. Please refresh shortly or contact support.'}</p>;const config=withdrawalSteps.find(x=>Number(x.id)===Number(stage.stage_number))||{title:'Verification stage '+stage.stage_number,description:'Complete this stage to continue.'};return <div className="withdrawal-current-stage"><span className="eyebrow">CURRENT STAGE {String(stage.stage_number).padStart(2,'0')} OF 12</span><h3>{config.title}</h3><p className="customer-disclaimer">{config.description}</p><p className="financial-request-status">Status: {stage.status==='code_issued'?'Code issued — enter your private code':stage.status==='verified'?'Code verified — waiting for administrator approval':stage.status==='rejected'?'Stage rejected — contact support':'Waiting for administrator to issue the stage code'}</p>{stage.status==='code_issued'&&<form className="request-form" onSubmit={verifyWithdrawalAuthorizationCode}><label>Stage {stage.stage_number} code<input type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter code shared privately"/></label><button type="submit" disabled={busy||withdrawalCodeInput.length<6}>{busy?'Verifying…':'Verify stage code'}</button></form>}{stage.status==='verified'&&<p>Your code is verified. The next stage appears only after administrator approval.</p>}{stage.status==='rejected'&&<p>Please contact Prime Crest support for assistance.</p>}</div>;})()}</section>}
+      {authorizationRequestId&&<section className="customer-info-card customer-section feature-panel" id="withdrawal-authorization-panel"><div className="customer-section-heading"><div><p className="eyebrow">WITHDRAWAL AUTHORIZATION</p><h2>Authorization code</h2></div><button type="button" className="small secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');}}>Close</button></div>{(()=>{const request=accountRequests.find(x=>x.id===authorizationRequestId);return <div className="withdrawal-current-stage"><p className="customer-disclaimer">Your withdrawal is saved. The administrator will issue one private, single-use code for this request.</p><p>Status: {request?.authorization_status==='verified'?'Code verified — waiting for final administrator approval':request?.authorization_issued_at?'Code issued — enter the code shared privately by the administrator':'Waiting for the administrator to issue your code.'}</p>{request?.authorization_issued_at&&request?.authorization_status!=='verified'&&<form className="request-form withdrawal-code-entry" onSubmit={verifyWithdrawalAuthorizationCode}><label>Authorization code<input type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter the code provided privately"/></label><button type="submit" disabled={busy||withdrawalCodeInput.length<6}>{busy?'Verifying…':'Verify authorization code'}</button></form>}</div>;})()}<div className="withdrawal-verification-actions"><button type="button" className="secondary" disabled={busy} onClick={async()=>{setBusy(true);try{const result=await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('id',authorizationRequestId).single();if(result.error)throw result.error;setAccountRequests(rows=>rows.map(row=>row.id===authorizationRequestId?{...row,...result.data}:row));setMessage('Authorization status refreshed.');}catch(error){setMessage('Could not refresh authorization status: '+error.message);}finally{setBusy(false);}}}>Refresh status</button><button type="button" className="secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setMessage('');}}>Back to dashboard</button></div></section>}
 
       {['deposit','withdrawal'].includes(activeMoneyAction) && <section className="customer-info-card customer-section move-money-panel" id="customer-request-panel">
         <div className="customer-section-heading">
@@ -1230,23 +1221,16 @@ function App() {
       {message && <p className="message">{message}</p>}
     </section>}
 
-    {session && mode !== 'reset-password' && profile && authorizationRequestId && <section className="customer-dashboard withdrawal-verification-page">
+    {session && mode !== 'reset-password' && profile && profile.role!=='admin' && authorizationRequestId && <section className="customer-dashboard withdrawal-verification-page">
       <header className="customer-dashboard-head approved-customer-header">
         <div className="approved-brand-row"><div className="approved-brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div><div className="approved-brand-name">{siteSettings.site_name}</div></div>
-        <div className="approved-greeting"><span>WITHDRAWAL APPLICATION</span><h1>Authorization code</h1><p>Enter the private authorization code issued for your withdrawal request.</p></div>
+        <div className="approved-greeting"><span>WITHDRAWAL APPLICATION</span><h1>Authorization code</h1><p>One private code is required to verify this withdrawal.</p></div>
       </header>
       <section className="customer-info-card customer-section withdrawal-verification-shell">
-        <div className="customer-section-heading"><div><p className="eyebrow">WITHDRAWAL REQUEST</p><h2>Authorization code</h2><p className="customer-disclaimer">Your withdrawal request has been submitted. Enter the authorization code issued privately by the administrator.</p></div></div>
-        {(()=>{const req=accountRequests.find(x=>x.id===authorizationRequestId);const requestStages=customerWithdrawalStages.filter(x=>x.request_id===authorizationRequestId).sort((a,b)=>a.stage_number-b.stage_number);const stage=requestStages.find(x=>x.status!=='approved');const config=stage?(withdrawalSteps.find(x=>Number(x.id)===Number(stage.stage_number))||{title:'Verification stage '+stage.stage_number,description:'Complete this stage to continue.'}):null;return <div className="withdrawal-current-stage">
-          <div className="withdrawal-request-summary"><span>Withdrawal request</span><b>{req?Number(req.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(req.currency||account?.currency||''): 'Submitted'}</b><small>Reason for payment: {req?.customer_note?.trim() || 'Withdrawal request'}</small><small>Beneficiary: {req?.beneficiary_name || 'As provided in your withdrawal application'}</small></div>
-          {stage?<><span className="eyebrow">AUTHORIZATION CODE</span><h3>Authorization code</h3><p className="financial-request-status">{stage.status==='code_issued'?'Your authorization code is ready. Enter the code privately provided by Prime Crest support.':stage.status==='verified'?'Code verified. Your application is waiting for administrator approval before the next code is released.':stage.status==='rejected'?'This stage needs administrator assistance. Please contact support.':'Your code request is pending. Please wait while the administrator issues the authorization code.'}</p>
-          {stage.status==='code_issued'&&<form className="request-form withdrawal-code-entry" onSubmit={verifyWithdrawalAuthorizationCode}><label>Authorization code<input type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter the code provided to you"/></label><button type="submit" disabled={busy||withdrawalCodeInput.length<6}>{busy?'Verifying…':'Submit authorization code'}</button></form>}
-          {stage.status==='verified'&&<p>Your code has been verified. The next stage will appear here after administrator approval.</p>}
-          {stage.status==='rejected'&&<p>Please contact support before proceeding.</p>}</>:<><span className="eyebrow">AUTHORIZATION CODE</span><h3>Authorization code</h3><p>Your withdrawal application has been submitted. The administrator will issue your authorization code here.</p></>}
-        </div>})()}
-        <div className="withdrawal-verification-actions"><button type="button" className="secondary" disabled={busy} onClick={async()=>{setBusy(true);try{const result=await supabase.from('withdrawal_verification_stages').select('id,request_id,user_id,stage_number,status,attempts,issued_by,issued_at,verified_at,reviewed_by,reviewed_at,admin_note,created_at').eq('request_id',authorizationRequestId).order('stage_number');if(result.error)throw result.error;setCustomerWithdrawalStages(result.data||[]);setMessage('Verification status refreshed.');}catch(error){setMessage(error.message||'Could not refresh verification status.');}finally{setBusy(false);}}}>Refresh verification status</button><button type="button" className="secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setMessage('');}}>Back to dashboard</button></div>
+        {(()=>{const req=accountRequests.find(x=>x.id===authorizationRequestId);return <div className="withdrawal-current-stage"><div className="withdrawal-request-summary"><span>Withdrawal request</span><b>{req?Number(req.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(req.currency||account?.currency||''):'Submitted'}</b><small>Reason for payment: {req?.customer_note?.trim()||'Withdrawal request'}</small><small>Beneficiary: {req?.beneficiary_name||'As provided in your application'}</small></div><span className="eyebrow">AUTHORIZATION CODE</span><h2>Verify your withdrawal</h2><p className="financial-request-status">{req?.authorization_status==='verified'?'Your code has been verified. Your request is waiting for final administrator approval.':req?.authorization_issued_at?'The administrator has issued your code. Enter it below.':'Your request has been submitted. Please wait while the administrator issues your private code.'}</p>{req?.authorization_issued_at&&req?.authorization_status!=='verified'&&<form className="request-form withdrawal-code-entry" onSubmit={verifyWithdrawalAuthorizationCode}><label>Authorization code<input type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter the code provided privately"/></label><button type="submit" disabled={busy||withdrawalCodeInput.length<6}>{busy?'Verifying…':'Submit authorization code'}</button></form>}</div>;})()}
+        <div className="withdrawal-verification-actions"><button type="button" className="secondary" disabled={busy} onClick={async()=>{setBusy(true);try{const result=await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('id',authorizationRequestId).single();if(result.error)throw result.error;setAccountRequests(rows=>rows.map(row=>row.id===authorizationRequestId?{...row,...result.data}:row));setMessage('Authorization status refreshed.');}catch(error){setMessage('Could not refresh authorization status: '+error.message);}finally{setBusy(false);}}}>Refresh status</button><button type="button" className="secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setMessage('');}}>Back to dashboard</button></div>
+        {message && <p className="message">{message}</p>}
       </section>
-      {message && <p className="message">{message}</p>}
     </section>}
 
     {session && mode !== 'reset-password' && !profile && !busy && <section className="panel"><p>We couldn't load your profile. {message}</p><button onClick={logout}>Sign out</button></section>}
