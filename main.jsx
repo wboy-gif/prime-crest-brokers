@@ -843,6 +843,32 @@ function App() {
       <div className="notice"><b>Setup required</b><br/>Add the Supabase project URL and publishable key in Vercel environment variables before registration and login can work.</div>
     </section><footer>© Prime Crest Banking · Website platform</footer></main>;
 
+  if (authorizationRequestId && !isAdmin) {
+    const request = accountRequests.find(item => item.id === authorizationRequestId) || {};
+    const stages = customerWithdrawalStages.filter(item => item.request_id === authorizationRequestId).sort((a,b)=>a.stage_number-b.stage_number);
+    const stage = stages.find(item => item.status !== 'approved');
+    return <main className="shell withdrawal-authorization-page" style={{minHeight:'100vh',padding:'24px 16px',background:'var(--page-bg, #f7f3eb)'}}>
+      <header className="top" style={{maxWidth:760,margin:'0 auto 28px'}}>
+        <div className="brand-lockup"><div className="bank-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div><div className="brand">{siteSettings.site_name.toUpperCase()}<small>{siteSettings.tagline.toUpperCase()}</small></div></div>
+      </header>
+      <section className="customer-info-card feature-panel" style={{maxWidth:620,margin:'36px auto',padding:'30px 24px'}}>
+        <p className="eyebrow">WITHDRAWAL REQUEST</p>
+        <h1 style={{marginTop:6}}>Authorization code</h1>
+        <p className="customer-disclaimer">Your withdrawal request has been submitted. This is the authorization page for your request.</p>
+        <div className="customer-account-details" style={{margin:'22px 0'}}>
+          <div><small>Withdrawal amount</small><b>{Number(request.amount||0).toLocaleString()} {request.currency||account?.currency||''}</b></div>
+          <div><small>Reason for payment</small><b>{request.customer_note?.trim() || 'Not provided'}</b></div>
+        </div>
+        {!stage && stages.length === 12 ? <div className="notice"><b>Authorization checks completed</b><p>Your request is waiting for final administrator review.</p></div> : stage?.status === 'code_issued' ? <form className="request-form" onSubmit={verifyWithdrawalAuthorizationCode}>
+          <label>Authorization code<input type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter the code shared privately"/></label>
+          <button type="submit" disabled={busy||withdrawalCodeInput.length<6}>{busy?'Verifying…':'Submit authorization code'}</button>
+        </form> : <div className="notice" role="status"><b>Authorization code</b><p>{stage?.status==='verified'?'Your code has been verified. Please wait for administrator review.':stage?.status==='rejected'?'This authorization step needs administrator attention. Please contact support.':'Your request is submitted. The administrator will issue the authorization code here.'}</p></div>}
+        {message && <p role="status" className="customer-disclaimer">{message}</p>}
+        <button type="button" className="small secondary" style={{marginTop:20}} onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setMessage('');}}>Back to dashboard</button>
+      </section>
+    </main>;
+  }
+
   return <main className="shell">
     <header className="top">
       <div className="brand-lockup">
