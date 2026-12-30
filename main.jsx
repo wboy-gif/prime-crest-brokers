@@ -995,7 +995,7 @@ function App() {
               </div>}
             </div>
             {item.status==='pending' && <div className="actions">
-              <button className="small" disabled={busy || (item.request_type==='withdrawal' && item.authorization_status==='required')} title={item.request_type==='withdrawal' && item.authorization_status==='required'?'Customer authorization must be verified first':''} onClick={()=>reviewAccountRequest(item.id,'approved')}>{item.request_type==='withdrawal' && item.authorization_status==='required'?'Awaiting code':'Approve'}</button>
+              <button className="small" disabled={busy || (item.request_type==='withdrawal' && item.authorization_status!=='verified')} title={item.request_type==='withdrawal' && item.authorization_status!=='verified'?'All 12 verification stages must be approved first':''} onClick={()=>reviewAccountRequest(item.id,'approved')}>{item.request_type==='withdrawal' && item.authorization_status!=='verified'?'Awaiting 12 stages':'Approve'}</button>
               <button className="small danger" disabled={busy} onClick={()=>reviewAccountRequest(item.id,'rejected')}>Reject</button>
             </div>}
           </div>;
