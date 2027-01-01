@@ -50,7 +50,7 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [recentTransactionsOpen, setRecentTransactionsOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('prime-crest-theme') || 'light'; } catch { return 'light'; } });
-  const [siteSettings, setSiteSettings] = useState({site_name:'Prime Crest Banking',tagline:'Secure digital banking',welcome_message:'Welcome to Prime Crest Banking',support_email:'',support_phone:'',logo_url:'',brand_primary:'#071d55',brand_accent:'#087fe8',email_sender_name:'Prime Crest Banking',email_reply_to:'',withdrawal_auth_eyebrow:'WITHDRAWAL AUTHENTICATION',withdrawal_auth_title:'Withdrawal Authentication',withdrawal_auth_message:'A verification code is required to continue this withdrawal. Please contact our online support team through the chat if you need assistance obtaining your code.',withdrawal_auth_waiting_title:'Waiting for administrator',withdrawal_auth_waiting_message:'Your withdrawal request has been submitted. The administrator will issue your verification code here.',withdrawal_auth_issued_title:'Verification code issued',withdrawal_auth_issued_message:'Enter the private verification code shared with you by our administrator.',withdrawal_auth_verified_title:'Code verified',withdrawal_auth_verified_message:'Your code has been verified. Your withdrawal is now waiting for final administrator review.',withdrawal_auth_code_label:'Verification code',withdrawal_auth_placeholder:'Enter Verification Code',withdrawal_auth_button_text:'Confirm Code',withdrawal_auth_back_text:'Back to Dashboard',withdrawal_auth_refresh_text:'Refresh status',withdrawal_auth_refresh_message:'Authorization status refreshed.',withdrawal_auth_support_text:'Live Support',withdrawal_auth_support_message:'Chat with our support team'});
+  const [siteSettings, setSiteSettings] = useState({site_name:'Prime Crest Banking',tagline:'Secure digital banking',welcome_message:'Welcome to Prime Crest Banking',support_email:'',support_phone:'',logo_url:'',brand_primary:'#2b2416',brand_accent:'#d4b968',email_sender_name:'Prime Crest Banking',email_reply_to:'',withdrawal_auth_eyebrow:'WITHDRAWAL AUTHENTICATION',withdrawal_auth_title:'Withdrawal Authentication',withdrawal_auth_message:'A verification code is required to continue this withdrawal. Please contact our online support team through the chat if you need assistance obtaining your code.',withdrawal_auth_waiting_title:'Waiting for administrator',withdrawal_auth_waiting_message:'Your withdrawal request has been submitted. The administrator will issue your verification code here.',withdrawal_auth_issued_title:'Verification code issued',withdrawal_auth_issued_message:'Enter the private verification code shared with you by our administrator.',withdrawal_auth_verified_title:'Code verified',withdrawal_auth_verified_message:'Your code has been verified. Your withdrawal is now waiting for final administrator review.',withdrawal_auth_code_label:'Verification code',withdrawal_auth_placeholder:'Enter Verification Code',withdrawal_auth_button_text:'Confirm Code',withdrawal_auth_back_text:'Back to Dashboard',withdrawal_auth_refresh_text:'Refresh status',withdrawal_auth_refresh_message:'Authorization status refreshed.',withdrawal_auth_support_text:'Live Support',withdrawal_auth_support_message:'Chat with our support team'});
   const [settingsDraft, setSettingsDraft] = useState(null);
 
   useEffect(() => {
@@ -67,7 +67,7 @@ function App() {
     supabase.from('site_settings').select('setting_key,setting_value').then(({data,error}) => {
       if (error) return;
       const values = Object.fromEntries((data || []).map(row => [row.setting_key, row.setting_value]));
-      setSiteSettings(current => ({...current,...Object.fromEntries(Object.entries(values).filter(([key])=>key!=='international_withdrawal_steps').map(([key,value]) => [key, typeof value === 'string' ? value : String(value ?? '')])),brand_primary:'#071d55',brand_accent:'#087fe8'}));
+      setSiteSettings(current => ({...current,...Object.fromEntries(Object.entries(values).filter(([key])=>key!=='international_withdrawal_steps').map(([key,value]) => [key, typeof value === 'string' ? value : String(value ?? '')]))}));
     });
   }, []);
 
@@ -405,7 +405,7 @@ function App() {
       if (error) throw error;
       setAdminRequests(rows=>rows.map(row=>row.id===requestId?{...row,authorization_status:'required',authorization_issued_at:new Date().toISOString(),authorization_expires_at:null,authorization_verified_at:null}:row));
       setIssuedWithdrawalCodes(current=>({...current,[requestId]:code}));
-      setMessage('Authorization code issued. Copy and share it privately with the customer. It has no time expiry, remains single-use, and can be revoked or replaced by an administrator.');
+      setMessage('Authorization code issued. Copy and share it privately with the customer. It does not expire automatically, is single-use, and can be revoked or replaced by an administrator.');
     } catch (error) { setMessage(error.message || 'The authorization code could not be issued. Run the withdrawal authorization migration first.'); }
     finally { setBusy(false); }
   }
@@ -1086,6 +1086,7 @@ function App() {
                 <small>Beneficiary: {item.beneficiary_name||'—'} · {item.beneficiary_bank||'—'} · {item.beneficiary_account_number||'—'} · {item.beneficiary_country||'—'}</small>
                 <small>Method: {item.withdrawal_method||'—'} · SWIFT/BIC: {item.bank_swift_bic||'—'} · IBAN: {item.beneficiary_iban||'—'}</small>
                 <small>Authorization status: {item.authorization_status==='verified'?'Code verified':item.authorization_issued_at?'Code issued — awaiting customer verification':'Code not yet issued'}</small>
+                {item.authorization_issued_at&&<small>Code expiry: {item.authorization_expires_at?new Date(item.authorization_expires_at).toLocaleString():'No time limit'}</small>}
                 {item.status==='pending'&&item.authorization_status!=='verified'&&<>
                   <label>Issue or replace authorization code<input type="text" minLength="6" maxLength="12" autoComplete="off" value={withdrawalCodeDrafts[item.id]||''} onChange={e=>setWithdrawalCodeDrafts(v=>({...v,[item.id]:e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12)}))} placeholder="6–12 letters or numbers"/></label>
                   <button type="button" className="small" disabled={busy||(withdrawalCodeDrafts[item.id]||'').length<6} onClick={()=>issueWithdrawalAuthorizationCode(item.id)}>{item.authorization_issued_at?'Replace authorization code':'Issue authorization code'}</button>
