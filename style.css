@@ -1252,3 +1252,30 @@ footer{background:#fffefa!important;color:#827d70!important;border-top:1px solid
 .withdrawal-verification-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 .withdrawal-verification-actions button{flex:1 1 190px}
 @media(max-width:700px){.withdrawal-verification-page{padding:12px}.withdrawal-verification-shell{padding:16px}.withdrawal-verification-actions{display:grid}.withdrawal-verification-actions button{width:100%}}
+
+
+/* Prime Crest Banking — withdrawal authorization screen (scoped brand restoration) */
+.withdrawal-authorization-page{background:#f5f3ed!important;color:#292316!important;min-height:100vh}
+.withdrawal-authorization-page .top{background:#fffdf8;border-bottom:1px solid #d9c99b;padding:22px 24px;border-radius:0 0 3px 3px}
+.withdrawal-authorization-page .brand-lockup{gap:12px}
+.withdrawal-authorization-page .bank-mark{background:#382b12;border:1px solid #c9ad63;color:#e5cd86;border-radius:14px}
+.withdrawal-authorization-page .brand{color:#705a27;font-size:16px;letter-spacing:.09em}
+.withdrawal-authorization-page .brand small{color:#8e7a4d}
+.withdrawal-authorization-page .customer-info-card{background:#fffefa!important;border:1px solid #d9c99b!important;border-radius:22px!important;box-shadow:0 16px 42px rgba(61,47,19,.08)!important;color:#302719!important}
+.withdrawal-authorization-page .eyebrow{color:#9b7a32!important;letter-spacing:.16em;font-weight:800}
+.withdrawal-authorization-page h1,.withdrawal-authorization-page h2{color:#382d19!important}
+.withdrawal-authorization-page .customer-disclaimer{color:#71664f!important;line-height:1.7}
+.withdrawal-authorization-page .customer-account-details>div{background:#faf7ef;border:1px solid #e9dfc5;border-radius:13px;padding:14px}
+.withdrawal-authorization-page .customer-account-details small{color:#8a7a57}
+.withdrawal-authorization-page .customer-account-details b{color:#3b301e}
+.withdrawal-authorization-page .notice{background:#f8f2df!important;border:1px solid #dfcf9e!important;border-radius:14px;color:#5c4b25!important;padding:17px}
+.withdrawal-authorization-page .notice b{color:#745a1e}
+.withdrawal-authorization-page .notice p{color:#6d6044;margin:7px 0 0;line-height:1.6}
+.withdrawal-authorization-page .request-form label{color:#4a3d26}
+.withdrawal-authorization-page .request-form input{background:#fff!important;color:#292316!important;border:1px solid #cdbb89!important;border-radius:12px!important;min-height:52px}
+.withdrawal-authorization-page .request-form input:focus{outline:2px solid #c6a34e;outline-offset:2px}
+.withdrawal-authorization-page .request-form>button{background:#493719!important;color:#fff9e9!important;border:1px solid #b99a4c!important;border-radius:12px!important;min-height:50px;font-weight:800}
+.withdrawal-authorization-page .actions{display:flex;flex-wrap:wrap;gap:10px}
+.withdrawal-authorization-page .actions .secondary,.withdrawal-authorization-page .withdrawal-live-support{background:#fffdf8!important;color:#665225!important;border:1px solid #d3c18e!important;border-radius:11px!important;min-height:44px;padding:10px 15px}
+.withdrawal-authorization-page .withdrawal-live-support{background:#493719!important;color:#fff9e9!important}
+@media(max-width:600px){.withdrawal-authorization-page{padding:16px 12px!important}.withdrawal-authorization-page .top{padding:17px 14px}.withdrawal-authorization-page .customer-info-card{margin:24px auto!important;padding:23px 17px!important}.withdrawal-authorization-page .customer-account-details{grid-template-columns:1fr}.withdrawal-authorization-page .actions>*{flex:1 1 100%}}
