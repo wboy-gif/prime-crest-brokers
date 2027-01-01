@@ -385,7 +385,7 @@ function App() {
     try{
       const {data,error}=await supabase.rpc('verify_withdrawal_authorization_code',{p_request_id:authorizationRequestId,p_code:code});
       if(error)throw error;
-      if(data!==true)throw new Error('The code is incorrect, expired, revoked, or no longer available. Contact support if you need a replacement.');
+      if(data!==true)throw new Error(request.authorization_issued_at ? 'The code is incorrect, expired, revoked, or no longer available. Contact support if you need a replacement.' : 'No administrator-issued authorization code is active yet. Your entry was not accepted. You can try again after the administrator issues and shares the correct code.');
       const refreshed=await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('id',authorizationRequestId).single();
       if(refreshed.error)throw refreshed.error;
       setAccountRequests(rows=>rows.map(row=>row.id===authorizationRequestId?{...row,...refreshed.data}:row));
@@ -879,10 +879,11 @@ function App() {
         <p className="wa-eyebrow">{siteSettings.withdrawal_auth_eyebrow || 'WITHDRAWAL AUTHENTICATION'}</p>
         <h1>{siteSettings.withdrawal_auth_title || 'Withdrawal Authentication'}</h1>
         <div className="wa-instructions"><span className="wa-info-icon" aria-hidden="true">i</span><p>{siteSettings.withdrawal_auth_message || 'A verification code is required to continue this withdrawal. Please contact our online support team through the chat if you need assistance obtaining your code.'}</p></div>
+        <p className="wa-code-availability">{verified ? 'Your authorization code has been verified.' : request.authorization_issued_at ? 'An administrator-issued code is available. Enter the code shared with you.' : 'You can enter a code now. Only the active code issued by the administrator will be accepted; codes entered before issuance will not verify.'}</p>
         <form className="wa-code-form" onSubmit={verifyWithdrawalAuthorizationCode}>
           <label className="wa-code-label" htmlFor="withdrawal-verification-code">{siteSettings.withdrawal_auth_code_label || 'Verification code'}</label>
           <div className="wa-code-input-wrap"><span aria-hidden="true" className="wa-key-icon">⚿</span><input id="withdrawal-verification-code" type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required disabled={verified || busy} value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder={siteSettings.withdrawal_auth_placeholder || 'Enter Verification Code'}/></div>
-          <button className="wa-confirm-button" type="submit" disabled={verified || busy || withdrawalCodeInput.length<6}>{busy?'Verifying…':(siteSettings.withdrawal_auth_button_text || 'Confirm Code')}</button>
+          <button className="wa-confirm-button" type="submit" disabled={verified || busy}>{busy?'Verifying…':(siteSettings.withdrawal_auth_button_text || 'Confirm Code')}</button>
         </form>
         {message&&<p role="status" className="wa-feedback">{message}</p>}
         <button type="button" className="wa-refresh-button" disabled={busy} onClick={async()=>{setBusy(true);try{const result=await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('id',authorizationRequestId).single();if(result.error)throw result.error;setAccountRequests(rows=>rows.map(row=>row.id===authorizationRequestId?{...row,...result.data}:row));setMessage(siteSettings.withdrawal_auth_refresh_message || 'Authorization status refreshed.');}catch(error){setMessage('Could not refresh authorization status: '+error.message);}finally{setBusy(false);}}}>{siteSettings.withdrawal_auth_refresh_text || 'Refresh status'}</button>
