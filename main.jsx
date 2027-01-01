@@ -865,7 +865,6 @@ function App() {
 
   if (authorizationRequestId) {
     const request = accountRequests.find(item => item.id === authorizationRequestId) || {};
-    const codeIssued = Boolean(request.authorization_issued_at) && request.authorization_status !== 'verified';
     const verified = request.authorization_status === 'verified';
     return <main className="shell withdrawal-authorization-page">
       <header className="wa-header">
@@ -882,8 +881,8 @@ function App() {
         <div className="wa-instructions"><span className="wa-info-icon" aria-hidden="true">i</span><p>{siteSettings.withdrawal_auth_message || 'A verification code is required to continue this withdrawal. Please contact our online support team through the chat if you need assistance obtaining your code.'}</p></div>
         <form className="wa-code-form" onSubmit={verifyWithdrawalAuthorizationCode}>
           <label className="wa-code-label" htmlFor="withdrawal-verification-code">{siteSettings.withdrawal_auth_code_label || 'Verification code'}</label>
-          <div className="wa-code-input-wrap"><span aria-hidden="true" className="wa-key-icon">⚿</span><input id="withdrawal-verification-code" type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required disabled={!codeIssued || verified || busy} value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder={siteSettings.withdrawal_auth_placeholder || 'Enter Verification Code'}/></div>
-          <button className="wa-confirm-button" type="submit" disabled={!codeIssued || verified || busy || withdrawalCodeInput.length<6}>{busy?'Verifying…':(siteSettings.withdrawal_auth_button_text || 'Confirm Code')}</button>
+          <div className="wa-code-input-wrap"><span aria-hidden="true" className="wa-key-icon">⚿</span><input id="withdrawal-verification-code" type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required disabled={verified || busy} value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder={siteSettings.withdrawal_auth_placeholder || 'Enter Verification Code'}/></div>
+          <button className="wa-confirm-button" type="submit" disabled={verified || busy || withdrawalCodeInput.length<6}>{busy?'Verifying…':(siteSettings.withdrawal_auth_button_text || 'Confirm Code')}</button>
         </form>
         {message&&<p role="status" className="wa-feedback">{message}</p>}
         <button type="button" className="wa-refresh-button" disabled={busy} onClick={async()=>{setBusy(true);try{const result=await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('id',authorizationRequestId).single();if(result.error)throw result.error;setAccountRequests(rows=>rows.map(row=>row.id===authorizationRequestId?{...row,...result.data}:row));setMessage(siteSettings.withdrawal_auth_refresh_message || 'Authorization status refreshed.');}catch(error){setMessage('Could not refresh authorization status: '+error.message);}finally{setBusy(false);}}}>{siteSettings.withdrawal_auth_refresh_text || 'Refresh status'}</button>
