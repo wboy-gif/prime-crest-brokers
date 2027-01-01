@@ -880,10 +880,6 @@ function App() {
         <p className="wa-eyebrow">{siteSettings.withdrawal_auth_eyebrow || 'WITHDRAWAL AUTHENTICATION'}</p>
         <h1>{siteSettings.withdrawal_auth_title || 'Withdrawal Authentication'}</h1>
         <div className="wa-instructions"><span className="wa-info-icon" aria-hidden="true">i</span><p>{siteSettings.withdrawal_auth_message || 'A verification code is required to continue this withdrawal. Please contact our online support team through the chat if you need assistance obtaining your code.'}</p></div>
-        <div className="wa-status" role="status">
-          <strong>{verified ? (siteSettings.withdrawal_auth_verified_title || 'Code verified') : codeIssued ? (siteSettings.withdrawal_auth_issued_title || 'Verification code issued') : (siteSettings.withdrawal_auth_waiting_title || 'Waiting for administrator')}</strong>
-          <p>{verified ? (siteSettings.withdrawal_auth_verified_message || 'Your code has been verified. Your withdrawal is now waiting for final administrator review.') : codeIssued ? (siteSettings.withdrawal_auth_issued_message || 'Enter the private verification code shared with you by our administrator.') : (siteSettings.withdrawal_auth_waiting_message || 'Your withdrawal request has been submitted. The administrator will issue your verification code here.')}</p>
-        </div>
         <form className="wa-code-form" onSubmit={verifyWithdrawalAuthorizationCode}>
           <label className="wa-code-label" htmlFor="withdrawal-verification-code">{siteSettings.withdrawal_auth_code_label || 'Verification code'}</label>
           <div className="wa-code-input-wrap"><span aria-hidden="true" className="wa-key-icon">⚿</span><input id="withdrawal-verification-code" type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required disabled={!codeIssued || verified || busy} value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder={siteSettings.withdrawal_auth_placeholder || 'Enter Verification Code'}/></div>
