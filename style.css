@@ -1252,3 +1252,42 @@ footer{background:#fffefa!important;color:#827d70!important;border-top:1px solid
 .withdrawal-verification-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 .withdrawal-verification-actions button{flex:1 1 190px}
 @media(max-width:700px){.withdrawal-verification-page{padding:12px}.withdrawal-verification-shell{padding:16px}.withdrawal-verification-actions{display:grid}.withdrawal-verification-actions button{width:100%}}
+
+
+/* Withdrawal authentication — Prime Crest Banking ivory and champagne-gold presentation */
+.withdrawal-authorization-page{max-width:100%;min-height:100vh;padding:0 0 110px!important;background:#fffdf8!important;color:#30251d!important}
+.wa-header{max-width:1040px;margin:0 auto;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #e7d9ad}
+.wa-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.wa-brand-mark{width:46px;height:46px;display:grid;place-items:center;border:1.5px solid #c9a64e;border-radius:14px;color:#a47c19;font-family:Georgia,serif;font-weight:900;font-size:17px}
+.wa-logo{width:48px;height:48px;object-fit:contain}
+.wa-brand strong{display:block;font-family:Georgia,serif;font-size:19px;line-height:1.15;color:#35251a}
+.wa-brand small{display:block;margin-top:4px;color:#9a771f;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.wa-header-support{border:1px solid #d7bd70;background:#fffaf0;color:#765812;border-radius:999px;padding:10px 16px;font-size:13px}
+.wa-card{position:relative;width:min(760px,calc(100% - 28px));margin:26px auto 0;padding:28px clamp(18px,4vw,42px) 32px;border:1.5px solid #e3d08f;border-radius:26px;background:#fff;color:#30251d;box-shadow:0 12px 36px rgba(91,68,19,.06);text-align:center}
+.wa-shield{width:82px;height:82px;margin:0 auto 10px;display:grid;place-items:center;color:#b88c1e}
+.wa-shield svg{width:76px;height:76px}
+.wa-eyebrow{margin:0 0 10px;color:#9b7925;font-size:12px;font-weight:850;letter-spacing:.2em}
+.wa-card h1{margin:0 auto 22px;color:#33251c;font-family:Georgia,serif;font-size:clamp(27px,5vw,39px);line-height:1.15}
+.wa-instructions{display:flex;align-items:flex-start;gap:16px;margin:0 0 18px;padding:20px 18px;border:1.5px solid #e6d28e;border-radius:18px;background:#fffaf0;text-align:left}
+.wa-info-icon{flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#bd941f;color:#fff;font-family:Georgia,serif;font-size:27px;font-weight:800}
+.wa-instructions p{margin:0;color:#4a392b;font-size:clamp(15px,2.6vw,19px);line-height:1.65}
+.wa-status{margin:0 0 20px;padding:14px 17px;border:1px solid #e8d9ad;border-radius:14px;background:#fbf8ef;text-align:left}
+.wa-status strong{display:block;margin-bottom:5px;color:#80651f;font-size:15px}
+.wa-status p{margin:0;color:#655747;font-size:14px;line-height:1.55}
+.wa-code-form{display:grid;gap:10px;margin-top:14px;text-align:left}
+.wa-code-label{font-size:13px;font-weight:800;color:#604b23}
+.wa-code-input-wrap{display:flex;align-items:center;gap:12px;padding:0 16px;border:1.5px solid #d9bd69;border-radius:15px;background:#fff;min-height:62px}
+.wa-key-icon{font-size:29px;line-height:1;color:#b78c18;transform:rotate(-35deg)}
+.wa-code-input-wrap input{width:100%;min-width:0;border:0!important;outline:none!important;box-shadow:none!important;background:transparent!important;color:#33251c!important;font:inherit;font-size:18px;padding:15px 0!important}
+.wa-code-input-wrap input::placeholder{color:#8b857c}
+.wa-code-input-wrap input:disabled{opacity:.62}
+.wa-confirm-button{width:100%;min-height:62px;margin-top:10px;border:1px solid #c89e2c;border-radius:15px;background:linear-gradient(110deg,#e7c24f,#bd8e16);color:#fff;font-size:19px;font-weight:850;box-shadow:0 5px 12px rgba(151,111,15,.16)}
+.wa-confirm-button:disabled{opacity:.55;color:#fff}
+.wa-dashboard-button{width:100%;min-height:58px;margin-top:13px;border:1.5px solid #d8bd70;border-radius:15px;background:#fff;color:#4a3523;font-size:17px;font-weight:800}
+.wa-dashboard-button span{margin-right:12px;color:#aa8117;font-size:25px;vertical-align:-2px}
+.wa-refresh-button{margin-top:12px;padding:9px 13px;background:transparent;color:#86691f;font-size:13px;border:0}
+.wa-feedback{margin:14px 0 0;padding:12px;border:1px solid #e8d9ad;border-radius:10px;background:#fffaf0;color:#5c4924;font-size:13px;line-height:1.5}
+.wa-floating-support{position:fixed;z-index:40;right:18px;bottom:24px;display:flex;align-items:center;gap:9px;padding:13px 19px;border:1.5px solid #d9bf75;border-radius:999px;background:#fff9e9;color:#715513;box-shadow:0 8px 24px rgba(73,55,16,.18);font-size:14px;font-weight:850}
+.wa-floating-support span{font-size:20px}
+.withdrawal-authorization-page .customer-support-popup{z-index:60}
+@media(max-width:600px){.wa-header{padding:14px 16px}.wa-brand strong{font-size:16px}.wa-brand small{font-size:9px}.wa-header-support{padding:9px 12px;font-size:12px}.wa-card{margin-top:16px;padding:22px 16px 25px;border-radius:20px}.wa-shield{width:70px;height:70px}.wa-shield svg{width:66px;height:66px}.wa-instructions{gap:11px;padding:15px 13px}.wa-info-icon{flex-basis:34px;width:34px;height:34px;font-size:22px}.wa-instructions p{font-size:15px}.wa-code-input-wrap{min-height:58px}.wa-confirm-button{min-height:58px;font-size:17px}.wa-dashboard-button{min-height:54px;font-size:15px}.wa-floating-support{right:13px;bottom:14px;padding:12px 16px}}
