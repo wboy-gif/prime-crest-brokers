@@ -1,9 +1,13 @@
 -- Prime Crest Banking: simplify withdrawals to one authorization code per request.
--- Safe migration: disables the 12-stage trigger but preserves the old stage table and its records.
+-- Migration: disables the 12-stage trigger and removes all legacy 12-stage verification records.
 -- Run this in Supabase SQL Editor before testing the updated website.
 
 -- Stop creating twelve stage rows for every new withdrawal.
 DROP TRIGGER IF EXISTS account_requests_create_withdrawal_stages ON public.account_requests;
+
+-- Remove all legacy per-withdrawal stage records. The single-code workflow below
+-- uses withdrawal_authorization_codes and does not read this table.
+DELETE FROM public.withdrawal_verification_stages;
 
 -- The single-code workflow uses NULL expiry for codes that do not expire.
 ALTER TABLE public.withdrawal_authorization_codes
