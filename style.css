@@ -1291,3 +1291,17 @@ footer{background:#fffefa!important;color:#827d70!important;border-top:1px solid
 .wa-floating-support span{font-size:20px}
 .withdrawal-authorization-page .customer-support-popup{z-index:60}
 @media(max-width:600px){.wa-header{padding:14px 16px}.wa-brand strong{font-size:16px}.wa-brand small{font-size:9px}.wa-header-support{padding:9px 12px;font-size:12px}.wa-card{margin-top:16px;padding:22px 16px 25px;border-radius:20px}.wa-shield{width:70px;height:70px}.wa-shield svg{width:66px;height:66px}.wa-instructions{gap:11px;padding:15px 13px}.wa-info-icon{flex-basis:34px;width:34px;height:34px;font-size:22px}.wa-instructions p{font-size:15px}.wa-code-input-wrap{min-height:58px}.wa-confirm-button{min-height:58px;font-size:17px}.wa-dashboard-button{min-height:54px;font-size:15px}.wa-floating-support{right:13px;bottom:14px;padding:12px 16px}}
+
+
+/* Reference-matched live support action on withdrawal authentication */
+.wa-header-support{display:none!important}
+.wa-live-support-card{width:100%;min-height:112px;margin-top:16px;padding:17px 22px;display:flex;align-items:center;gap:20px;border:1px solid #8a5b08;border-radius:22px;background:linear-gradient(110deg,#9a6505,#704400);color:#fff;box-shadow:0 7px 18px rgba(92,57,0,.16);text-align:left}
+.wa-headset-icon{width:76px;height:76px;flex:0 0 76px;display:grid;place-items:center;color:#fff}
+.wa-headset-icon svg{width:68px;height:68px}
+.wa-live-support-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.wa-live-support-copy strong{font-size:clamp(20px,3vw,27px);line-height:1.1;font-weight:850;color:#fff}
+.wa-live-support-copy small{font-size:clamp(14px,2.4vw,19px);line-height:1.35;color:#fff7e7}
+.wa-live-support-arrow{font-size:52px;line-height:1;font-weight:300;color:#fff}
+.wa-refresh-button{display:block;width:100%;min-height:62px;margin-top:16px;border:1.5px solid #c29a35;border-radius:17px;background:#fff;color:#6e4b09;font-size:clamp(16px,2.6vw,20px);font-weight:800}
+.wa-dashboard-button{margin-top:16px}
+@media(max-width:600px){.wa-live-support-card{min-height:96px;padding:13px 15px;gap:12px;border-radius:18px}.wa-headset-icon{width:58px;height:58px;flex-basis:58px}.wa-headset-icon svg{width:54px;height:54px}.wa-live-support-copy strong{font-size:20px}.wa-live-support-copy small{font-size:14px}.wa-live-support-arrow{font-size:43px}.wa-refresh-button{min-height:56px}}
