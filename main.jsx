@@ -207,7 +207,15 @@ function App() {
           if (!productRequests.error) setFinancialRequests(productRequests.data || []); else setMessage('Loan and investment applications need the latest database setup before they can be loaded.');
           if (!customerNoticeResult.error) setCustomerNotifications(customerNoticeResult.data || []);
           const requestRows = await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,admin_note,created_at,reviewed_at,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('account_id',a.data.id).order('created_at',{ascending:false}).limit(50);
-          if (!requestRows.error) setAccountRequests(requestRows.data || []); else setMessage('Account loaded, but request history is unavailable: ' + requestRows.error.message);
+          if (!requestRows.error) {
+            const rows = requestRows.data || [];
+            setAccountRequests(rows);
+            try {
+              const savedId = localStorage.getItem(`prime-crest-withdrawal-request-${uid}`);
+              if (savedId && rows.some(row => row.id === savedId && row.request_type === 'withdrawal' && row.status === 'pending')) setAuthorizationRequestId(savedId);
+              else if (savedId) localStorage.removeItem(`prime-crest-withdrawal-request-${uid}`);
+            } catch {}
+          } else setMessage('Account loaded, but request history is unavailable: ' + requestRows.error.message);
           await loadSupportMessages();
         }
       }
@@ -333,7 +341,7 @@ function App() {
     setRequestForm(current => ({...current,type,amount:'',note:'',beneficiary_name:'',beneficiary_bank:'',beneficiary_account_number:'',beneficiary_country:'',withdrawal_method:'International bank transfer',bank_swift_bic:'',beneficiary_iban:''}));
     setActiveMoneyAction(type);
     setMessage('');
-    setTimeout(() => document.getElementById('customer-request-form')?.scrollIntoView({behavior:'smooth', block:'start'}), 0);
+    if (type !== 'withdrawal') setTimeout(() => document.getElementById('customer-request-form')?.scrollIntoView({behavior:'smooth', block:'start'}), 0);
   }
 
   async function submitAccountRequest(e) {
@@ -356,6 +364,7 @@ function App() {
         const submittedAt = new Date().toISOString();
         setAccountRequests(current=>[{id:created.id,request_type:'withdrawal',amount,currency:account.currency,status:'pending',authorization_status:'required',authorization_issued_at:null,customer_note:requestForm.note.trim()||null,beneficiary_name:requestForm.beneficiary_name.trim(),created_at:submittedAt},...current]);
         setAuthorizationRequestId(created.id);
+        try { localStorage.setItem(`prime-crest-withdrawal-request-${session.user.id}`, created.id); } catch {}
         setWithdrawalCodeInput('');
         setMessage('');
       } else {
@@ -830,19 +839,48 @@ function App() {
       <div className="notice"><b>Setup required</b><br/>Add the Supabase project URL and publishable key in Vercel environment variables before registration and login can work.</div>
     </section><footer>© Prime Crest Banking · Website platform</footer></main>;
 
+  if (activeMoneyAction === 'withdrawal' && !authorizationRequestId) {
+    return <main className="shell withdrawal-application-page" style={{minHeight:'100vh',padding:'24px 16px',background:'var(--page-bg, #f7f3eb)'}}>
+      <header className="top" style={{maxWidth:760,margin:'0 auto 28px'}}>
+        <div className="brand-lockup"><div className="bank-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div><div className="brand">{siteSettings.site_name.toUpperCase()}<small>{siteSettings.tagline.toUpperCase()}</small></div></div>
+      </header>
+      <section className="customer-info-card feature-panel" style={{maxWidth:620,margin:'20px auto',padding:'30px 24px'}}>
+        <div className="customer-section-heading"><div><p className="eyebrow">ACCOUNT SERVICES</p><h1>Withdrawal application</h1><p className="customer-disclaimer">Enter the destination account details. Submitting this form saves a request for administrator review; it does not transfer money.</p></div><button type="button" className="small secondary" onClick={()=>{setActiveMoneyAction(null);setMessage('');}}>Back</button></div>
+        <form className="request-form" id="customer-request-form" onSubmit={submitAccountRequest}>
+          <label>Amount ({account?.currency || 'USD'})<input type="number" min="0.01" step="0.01" required placeholder="Enter withdrawal amount" value={requestForm.amount} onChange={e=>setRequestForm(current=>({...current,amount:e.target.value}))}/></label>
+          <label>Beneficiary full name<input required maxLength="120" value={requestForm.beneficiary_name} onChange={e=>setRequestForm(v=>({...v,beneficiary_name:e.target.value}))}/></label>
+          <label>Destination bank<input required maxLength="120" value={requestForm.beneficiary_bank} onChange={e=>setRequestForm(v=>({...v,beneficiary_bank:e.target.value}))}/></label>
+          <label>Beneficiary account number<input required inputMode="numeric" maxLength="34" value={requestForm.beneficiary_account_number} onChange={e=>setRequestForm(v=>({...v,beneficiary_account_number:e.target.value.replace(/\\D/g,'').slice(0,34)}))}/></label>
+          <label>Destination country<input required maxLength="80" value={requestForm.beneficiary_country} onChange={e=>setRequestForm(v=>({...v,beneficiary_country:e.target.value}))}/></label>
+          <label>Withdrawal method<select value={requestForm.withdrawal_method} onChange={e=>setRequestForm(v=>({...v,withdrawal_method:e.target.value}))}><option>International bank transfer</option><option>Domestic bank transfer</option></select></label>
+          <label>SWIFT / BIC (if applicable)<input maxLength="20" value={requestForm.bank_swift_bic} onChange={e=>setRequestForm(v=>({...v,bank_swift_bic:e.target.value.toUpperCase()}))}/></label>
+          <label>IBAN (if applicable)<input maxLength="34" value={requestForm.beneficiary_iban} onChange={e=>setRequestForm(v=>({...v,beneficiary_iban:e.target.value.toUpperCase().replace(/\\s/g,'')}))}/></label>
+          <label>Reason for payment<input type="text" maxLength="500" required placeholder="Explain what this withdrawal is for" value={requestForm.note} onChange={e=>setRequestForm(current=>({...current,note:e.target.value}))}/></label>
+          <button type="submit" disabled={busy}>{busy?'Submitting…':'Submit withdrawal application'}</button>
+        </form>
+        {message&&<p role="status" className="message">{message}</p>}
+      </section>
+    </main>;
+  }
+
   if (authorizationRequestId) {
     const request = accountRequests.find(item => item.id === authorizationRequestId) || {};
     return <main className="shell withdrawal-authorization-page" style={{minHeight:'100vh',padding:'24px 16px',background:'var(--page-bg, #f7f3eb)'}}>
       <header className="top" style={{maxWidth:760,margin:'0 auto 28px'}}><div className="brand-lockup"><div className="bank-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div><div className="brand">{siteSettings.site_name.toUpperCase()}<small>{siteSettings.tagline.toUpperCase()}</small></div></div></header>
-      <section className="customer-info-card feature-panel" style={{maxWidth:620,margin:'36px auto',padding:'30px 24px'}}>
-        <p className="eyebrow">WITHDRAWAL REQUEST</p><h1 style={{marginTop:6}}>Authorization code</h1>
-        <p className="customer-disclaimer">Your withdrawal request has been saved. One private, single-use code is required before final administrator review.</p>
+      <section className="customer-info-card feature-panel" style={{maxWidth:620,margin:'20px auto',padding:'30px 24px'}}>
+        <p className="eyebrow">WITHDRAWAL REQUEST</p><h1>Authorization code</h1>
+        <p className="customer-disclaimer">Your withdrawal request has been saved. A private, single-use code is required before final administrator review.</p>
         <div className="customer-account-details" style={{margin:'22px 0'}}><div><small>Withdrawal amount</small><b>{Number(request.amount||0).toLocaleString()} {request.currency||account?.currency||''}</b></div><div><small>Reason for payment</small><b>{request.customer_note?.trim()||'Not provided'}</b></div><div><small>Beneficiary</small><b>{request.beneficiary_name||'As provided in your application'}</b></div></div>
         <div className="notice" role="status"><b>{request.authorization_status==='verified'?'Code verified':request.authorization_issued_at?'Authorization code issued':'Waiting for administrator'}</b><p>{request.authorization_status==='verified'?'Your authorization code is verified. Your withdrawal is waiting for final administrator approval.':request.authorization_issued_at?'Enter the code privately shared by the administrator below.':'Your request has been submitted. The administrator will issue your authorization code here.'}</p></div>
         {request.authorization_issued_at&&request.authorization_status!=='verified'&&<form className="request-form" onSubmit={verifyWithdrawalAuthorizationCode}><label>Authorization code<input type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter the code shared privately"/></label><button type="submit" disabled={busy||withdrawalCodeInput.length<6}>{busy?'Verifying…':'Submit authorization code'}</button></form>}
         {message&&<p role="status" className="customer-disclaimer">{message}</p>}
-        <div className="actions" style={{marginTop:20}}><button type="button" className="secondary" disabled={busy} onClick={async()=>{setBusy(true);try{const result=await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('id',authorizationRequestId).single();if(result.error)throw result.error;setAccountRequests(rows=>rows.map(row=>row.id===authorizationRequestId?{...row,...result.data}:row));setMessage('Authorization status refreshed.');}catch(error){setMessage('Could not refresh authorization status: '+error.message);}finally{setBusy(false);}}}>Refresh status</button><button type="button" className="secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setMessage('');}}>Back to dashboard</button></div>
+        <div className="actions" style={{marginTop:20}}><button type="button" className="secondary" disabled={busy} onClick={async()=>{setBusy(true);try{const result=await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('id',authorizationRequestId).single();if(result.error)throw result.error;setAccountRequests(rows=>rows.map(row=>row.id===authorizationRequestId?{...row,...result.data}:row));setMessage('Authorization status refreshed.');}catch(error){setMessage('Could not refresh authorization status: '+error.message);}finally{setBusy(false);}}}>Refresh status</button><button type="button" className="secondary" onClick={()=>{try{localStorage.removeItem(`prime-crest-withdrawal-request-${session.user.id}`);}catch{}setAuthorizationRequestId('');setWithdrawalCodeInput('');setMessage('');}}>Back to dashboard</button><button type="button" className="secondary" onClick={openSupportChat}>Contact live support</button></div>
       </section>
+      {chatOpen&&<section className="customer-support-popup" id="customer-support" role="dialog" aria-label="Live chat with Prime Crest support">
+        <div className="customer-support-popup-head"><div><span className="eyebrow">HELP & SUPPORT</span><h2>Live chat</h2><small>Prime Crest support team</small></div><div className="customer-support-popup-actions"><button type="button" aria-label="Refresh messages" onClick={loadSupportMessages}>↻</button><button type="button" className="customer-support-back" aria-label="Return to authorization" onClick={()=>setChatOpen(false)}><span aria-hidden="true">←</span> Back</button></div></div>
+        <div className="support-chat-messages customer-chat-messages">{supportMessages.map(item=><div className={item.sender_role==='admin'?'chat-bubble admin':'chat-bubble customer'} key={item.id}><small>{item.sender_role==='admin'?'Prime Crest Support':'You'} · {new Date(item.created_at).toLocaleString()}</small><p>{item.message}</p></div>)}{supportMessages.length===0&&<p className="customer-chat-empty">No messages yet. Send us a message if you need assistance.</p>}</div>
+        <form className="support-chat-compose" onSubmit={sendSupportMessage}><input value={chatDraft} onChange={e=>setChatDraft(e.target.value)} maxLength="4000" placeholder="Type your message…" required/><button disabled={busy||!chatDraft.trim()}>Send</button></form>
+      </section>}
     </main>;
   }
 
@@ -1123,21 +1161,10 @@ function App() {
         </article>)}
       </section>}
 
-      {authorizationRequestId&&<section className="customer-info-card customer-section feature-panel" id="withdrawal-authorization-panel"><div className="customer-section-heading"><div><p className="eyebrow">WITHDRAWAL AUTHORIZATION</p><h2>Authorization code</h2></div><button type="button" className="small secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');}}>Close</button></div>{(()=>{const request=accountRequests.find(x=>x.id===authorizationRequestId);return <div className="withdrawal-current-stage"><p className="customer-disclaimer">Your withdrawal is saved. The administrator will issue one private, single-use code for this request.</p><p>Status: {request?.authorization_status==='verified'?'Code verified — waiting for final administrator approval':request?.authorization_issued_at?'Code issued — enter the code shared privately by the administrator':'Waiting for the administrator to issue your code.'}</p>{request?.authorization_issued_at&&request?.authorization_status!=='verified'&&<form className="request-form withdrawal-code-entry" onSubmit={verifyWithdrawalAuthorizationCode}><label>Authorization code<input type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter the code provided privately"/></label><button type="submit" disabled={busy||withdrawalCodeInput.length<6}>{busy?'Verifying…':'Verify authorization code'}</button></form>}</div>;})()}<div className="withdrawal-verification-actions"><button type="button" className="secondary" disabled={busy} onClick={async()=>{setBusy(true);try{const result=await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('id',authorizationRequestId).single();if(result.error)throw result.error;setAccountRequests(rows=>rows.map(row=>row.id===authorizationRequestId?{...row,...result.data}:row));setMessage('Authorization status refreshed.');}catch(error){setMessage('Could not refresh authorization status: '+error.message);}finally{setBusy(false);}}}>Refresh status</button><button type="button" className="secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setMessage('');}}>Back to dashboard</button></div></section>}
-
-      {['deposit','withdrawal'].includes(activeMoneyAction) && <section className="customer-info-card customer-section move-money-panel" id="customer-request-panel">
-        <div className="customer-section-heading">
-          <div><p className="eyebrow">ACCOUNT SERVICES</p><h2>{activeMoneyAction==='withdrawal'?'Withdrawal':'Deposit'}</h2><p className="customer-disclaimer">Your request will be submitted securely for administrator review. Your account balance will not change until an authorized transaction is completed.</p></div>
-          <button type="button" className="small secondary" aria-label="Close request form" title="Close" onClick={()=>setActiveMoneyAction(null)}>Close</button>
-        </div>
-        <form className="request-form" id="customer-request-form" onSubmit={submitAccountRequest}>
-          <label>Amount ({account?.currency || 'USD'})<input type="number" min="0.01" step="0.01" required placeholder={activeMoneyAction==='withdrawal'?'Enter withdrawal amount':'Enter deposit amount'} value={requestForm.amount} onChange={e=>setRequestForm(current=>({...current,amount:e.target.value}))}/></label>
-          {activeMoneyAction==='withdrawal'&&<><label>Beneficiary full name<input required maxLength="120" value={requestForm.beneficiary_name} onChange={e=>setRequestForm(v=>({...v,beneficiary_name:e.target.value}))}/></label><label>Destination bank<input required maxLength="120" value={requestForm.beneficiary_bank} onChange={e=>setRequestForm(v=>({...v,beneficiary_bank:e.target.value}))}/></label><label>Beneficiary account number<input required inputMode="numeric" maxLength="34" value={requestForm.beneficiary_account_number} onChange={e=>setRequestForm(v=>({...v,beneficiary_account_number:e.target.value.replace(/\D/g,'').slice(0,34)}))}/></label><label>Destination country<input required maxLength="80" value={requestForm.beneficiary_country} onChange={e=>setRequestForm(v=>({...v,beneficiary_country:e.target.value}))}/></label><label>Withdrawal method<select value={requestForm.withdrawal_method} onChange={e=>setRequestForm(v=>({...v,withdrawal_method:e.target.value}))}><option>International bank transfer</option><option>Domestic bank transfer</option></select></label><label>SWIFT / BIC (if applicable)<input maxLength="20" value={requestForm.bank_swift_bic} onChange={e=>setRequestForm(v=>({...v,bank_swift_bic:e.target.value.toUpperCase()}))}/></label><label>IBAN (if applicable)<input maxLength="34" value={requestForm.beneficiary_iban} onChange={e=>setRequestForm(v=>({...v,beneficiary_iban:e.target.value.toUpperCase().replace(/\s/g,'')}))}/></label></>}
-           <label>{activeMoneyAction==='withdrawal'?'Reason for payment':'Note (optional)'}<input type="text" maxLength="500" required={activeMoneyAction==='withdrawal'} placeholder={activeMoneyAction==='withdrawal'?'Explain what this withdrawal is for':'Add a payment reference or note'} value={requestForm.note} onChange={e=>setRequestForm(current=>({...current,note:e.target.value}))}/></label>
-          <button type="submit" disabled={busy}>{busy?'Submitting…':activeMoneyAction==='withdrawal'?'Submit withdrawal request':'Submit deposit request'}</button>
-        </form>
+      {activeMoneyAction==='deposit' && <section className="customer-info-card customer-section move-money-panel" id="customer-request-panel">
+        <div className="customer-section-heading"><div><p className="eyebrow">ACCOUNT SERVICES</p><h2>Deposit</h2><p className="customer-disclaimer">Your request will be submitted securely for administrator review. Your account balance will not change until an authorized transaction is completed.</p></div><button type="button" className="small secondary" aria-label="Close request form" onClick={()=>setActiveMoneyAction(null)}>Close</button></div>
+        <form className="request-form" id="customer-request-form" onSubmit={submitAccountRequest}><label>Amount ({account?.currency || 'USD'})<input type="number" min="0.01" step="0.01" required placeholder="Enter deposit amount" value={requestForm.amount} onChange={e=>setRequestForm(current=>({...current,amount:e.target.value}))}/></label><label>Note (optional)<input type="text" maxLength="500" placeholder="Add a payment reference or note" value={requestForm.note} onChange={e=>setRequestForm(current=>({...current,note:e.target.value}))}/></label><button type="submit" disabled={busy}>{busy?'Submitting…':'Submit deposit request'}</button></form>
       </section>}
-
 
 
       <nav className="approved-bottom-nav" aria-label="Customer banking navigation">
@@ -1205,18 +1232,6 @@ function App() {
         </div><form className="support-chat-compose" onSubmit={sendSupportMessage}><input value={chatDraft} onChange={e=>setChatDraft(e.target.value)} maxLength="4000" placeholder="Type your message…" required/><button disabled={busy || !chatDraft.trim()}>Send</button></form>
       </section>}
       {message && <p className="message">{message}</p>}
-    </section>}
-
-    {session && mode !== 'reset-password' && profile && profile.role!=='admin' && authorizationRequestId && <section className="customer-dashboard withdrawal-verification-page">
-      <header className="customer-dashboard-head approved-customer-header">
-        <div className="approved-brand-row"><div className="approved-brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div><div className="approved-brand-name">{siteSettings.site_name}</div></div>
-        <div className="approved-greeting"><span>WITHDRAWAL APPLICATION</span><h1>Authorization code</h1><p>One private code is required to verify this withdrawal.</p></div>
-      </header>
-      <section className="customer-info-card customer-section withdrawal-verification-shell">
-        {(()=>{const req=accountRequests.find(x=>x.id===authorizationRequestId);return <div className="withdrawal-current-stage"><div className="withdrawal-request-summary"><span>Withdrawal request</span><b>{req?Number(req.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(req.currency||account?.currency||''):'Submitted'}</b><small>Reason for payment: {req?.customer_note?.trim()||'Withdrawal request'}</small><small>Beneficiary: {req?.beneficiary_name||'As provided in your application'}</small></div><span className="eyebrow">AUTHORIZATION CODE</span><h2>Verify your withdrawal</h2><p className="financial-request-status">{req?.authorization_status==='verified'?'Your code has been verified. Your request is waiting for final administrator approval.':req?.authorization_issued_at?'The administrator has issued your code. Enter it below.':'Your request has been submitted. Please wait while the administrator issues your private code.'}</p>{req?.authorization_issued_at&&req?.authorization_status!=='verified'&&<form className="request-form withdrawal-code-entry" onSubmit={verifyWithdrawalAuthorizationCode}><label>Authorization code<input type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter the code provided privately"/></label><button type="submit" disabled={busy||withdrawalCodeInput.length<6}>{busy?'Verifying…':'Submit authorization code'}</button></form>}</div>;})()}
-        <div className="withdrawal-verification-actions"><button type="button" className="secondary" disabled={busy} onClick={async()=>{setBusy(true);try{const result=await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('id',authorizationRequestId).single();if(result.error)throw result.error;setAccountRequests(rows=>rows.map(row=>row.id===authorizationRequestId?{...row,...result.data}:row));setMessage('Authorization status refreshed.');}catch(error){setMessage('Could not refresh authorization status: '+error.message);}finally{setBusy(false);}}}>Refresh status</button><button type="button" className="secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setMessage('');}}>Back to dashboard</button></div>
-        {message && <p className="message">{message}</p>}
-      </section>
     </section>}
 
     {session && mode !== 'reset-password' && !profile && !busy && <section className="panel"><p>We couldn't load your profile. {message}</p><button onClick={logout}>Sign out</button></section>}
