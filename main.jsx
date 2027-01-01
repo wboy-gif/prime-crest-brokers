@@ -835,17 +835,32 @@ function App() {
 
   if (authorizationRequestId) {
     const request = accountRequests.find(item => item.id === authorizationRequestId) || {};
-    return <main className="shell withdrawal-authorization-page" style={{minHeight:'100vh',padding:'24px 16px',background:'var(--page-bg, #f7f3eb)'}}>
-      <header className="top" style={{maxWidth:760,margin:'0 auto 28px'}}><div className="brand-lockup"><div className="bank-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3 35 9v10c0 9-6 15-15 18C11 34 5 28 5 19V9L20 3Z" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 17h16M14 17v10m6-10v10m6-10v10M11 28h18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div><div className="brand">{siteSettings.site_name.toUpperCase()}<small>{siteSettings.tagline.toUpperCase()}</small></div></div></header>
-      <section className="customer-info-card feature-panel" style={{maxWidth:620,margin:'36px auto',padding:'30px 24px'}}>
-        <p className="eyebrow">WITHDRAWAL REQUEST</p><h1 style={{marginTop:6}}>Authorization code</h1>
-        <p className="customer-disclaimer">Your withdrawal request has been sent successfully. An authorization code is required to complete your withdrawal. Please enter your authorization code to continue.</p>
-        <div className="customer-account-details" style={{margin:'22px 0'}}><div><small>Withdrawal amount</small><b>{Number(request.amount||0).toLocaleString()} {request.currency||account?.currency||''}</b></div><div><small>Reason for payment</small><b>{request.customer_note?.trim()||'Not provided'}</b></div><div><small>Beneficiary</small><b>{request.beneficiary_name||'As provided in your application'}</b></div></div>
-        <div className="notice" role="status"><b>{request.authorization_status==='verified'?'Code verified':request.authorization_issued_at?'Authorization code available':'Waiting for administrator code'}</b><p>{request.authorization_status==='verified'?'Your authorization code is verified. Your withdrawal is waiting for final approval.':request.authorization_issued_at?'An administrator-issued code is available. Enter the code shared with you.':'The verification field is ready. You may enter a code now; it will only be accepted after the administrator issues the matching authorization code.'}</p></div>
-        {request.authorization_status!=='verified'&&<form className="request-form" onSubmit={verifyWithdrawalAuthorizationCode}><label>Authorization code<input type="text" autoComplete="one-time-code" maxLength="12" value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter 6–12 character code"/></label><button type="submit" disabled={busy}>{busy?'Verifying…':'Confirm Code'}</button></form>}
-        {message&&<p role="status" className="customer-disclaimer">{message}</p>}
-        <div className="actions" style={{marginTop:20}}><button type="button" className="secondary" disabled={busy} onClick={async()=>{setBusy(true);try{const result=await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('id',authorizationRequestId).single();if(result.error)throw result.error;setAccountRequests(rows=>rows.map(row=>row.id===authorizationRequestId?{...row,...result.data}:row));setMessage('Authorization status refreshed.');}catch(error){setMessage('Could not refresh authorization status: '+error.message);}finally{setBusy(false);}}}>Refresh status</button><button type="button" className="secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setMessage('');}}>Back to dashboard</button><button type="button" className="withdrawal-live-support" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setActiveFeature('support');setChatOpen(true);}}>Live Support</button></div>
+    const verified = request.authorization_status === 'verified';
+    return <main className="shell withdrawal-authorization-page">
+      <header className="wa-header">
+        <div className="wa-brand"><strong>Prime Crest<br/>Banking</strong><em>Your Trust, Our Priority</em></div>
+        <div className="wa-header-actions"><button type="button" aria-label="Notifications" className="wa-bell"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i>2</i></button><span className="wa-divider"></span><button type="button" className="wa-menu" aria-label="Open menu" onClick={()=>setMenuOpen(open=>!open)}><span></span><span></span><span></span></button></div>
+      </header>
+      <section className="wa-panel">
+        <div className="wa-ornament"><span></span><div className="wa-shield"><svg viewBox="0 0 100 112"><path d="M50 4 91 20v31c0 28-17 46-41 57C26 97 9 79 9 51V20L50 4Z" fill="currentColor" stroke="#fff" strokeWidth="3"/><path d="M35 48V36a15 15 0 0 1 30 0v12" fill="none" stroke="white" strokeWidth="7" strokeLinecap="round"/><rect x="27" y="45" width="46" height="39" rx="8" fill="white"/><circle cx="50" cy="61" r="6" fill="#b48608"/><path d="M50 66v8" stroke="#b48608" strokeWidth="5" strokeLinecap="round"/></svg></div><span></span></div>
+        <h1 className="wa-title">Withdrawal Authorization</h1>
+        <div className="wa-notice" role="status"><span className="wa-info">i</span><p>{verified ? 'Your verification code has been confirmed. Your withdrawal is now waiting for final administrator approval.' : 'A verification code is required to continue the transaction. Please contact our online support representative through the chat. They will help you obtain the appropriate verification code for this transaction.'}</p></div>
+        {!verified && <form className="wa-form" onSubmit={verifyWithdrawalAuthorizationCode}>
+          <label className="wa-code-field"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" strokeWidth="3"/><path d="m11.5 11.5 9 9m-4-4 2-2m-5-1 2-2" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/></svg><input aria-label="Enter Verification Code" type="text" autoComplete="one-time-code" maxLength="12" value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter Verification Code"/></label>
+          <button className="wa-confirm" type="submit" disabled={busy}><span className="wa-check">✓</span>{busy?'Verifying…':'Confirm Code'}</button>
+        </form>}
+        {message && <p className="wa-feedback" role="status">{message}</p>}
+        <button type="button" className="wa-back" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setMessage('');}}><span>←</span>Back to Dashboard</button>
+        <div className="wa-waiting"><b>{verified?'Code verified':'Waiting for administrator code'}</b><span>{verified?'Your withdrawal is awaiting final approval.':'The verification field is ready. You may enter a code now; it will only be accepted after the administrator issues the matching authorization code.'}</span></div>
+        <button type="button" className="wa-live-support" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setActiveFeature('support');setChatOpen(true);}}><svg viewBox="0 0 24 24"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 12H2v5h4v-5H4Zm16 0h2v5h-4v-5h2ZM18 19c-1 2-3 3-6 3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>Live Support<span className="wa-live-dot"></span></button>
       </section>
+      <nav className="wa-bottom-nav" aria-label="Customer navigation">
+        {[
+          ['Home','home'],['Investments','investments'],['Account','account'],['Support','support'],['Settings','settings']
+        ].map(([label,key])=><button type="button" key={key} className={key==='support'?'active':''} onClick={()=>{if(key==='support'){setActiveFeature('support');setChatOpen(true);}else{setAuthorizationRequestId('');setWithdrawalCodeInput('');setActiveFeature(key);}}}>
+          <span className="wa-nav-icon">{key==='home'?'◆':key==='investments'?'↗':key==='account'?'▣':key==='support'?'◉':'⚙'}</span><b>{label}</b>
+        </button>)}
+      </nav>
     </main>;
   }
 
