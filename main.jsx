@@ -854,13 +854,6 @@ function App() {
         <div className="wa-waiting"><b>{verified?'TAX confirmed':'Waiting for TAX code'}</b><span>{verified?'Your withdrawal is awaiting final transaction review.':'The verification field is ready. You may enter a code now; it will only be accepted after the matching TAX code has been activated.'}</span></div>
         <button type="button" className="wa-live-support" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setActiveFeature('support');setChatOpen(true);}}><svg viewBox="0 0 24 24"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 12H2v5h4v-5H4Zm16 0h2v5h-4v-5h2ZM18 19c-1 2-3 3-6 3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>Live Support<span className="wa-live-dot"></span></button>
       </section>
-      <nav className="wa-bottom-nav" aria-label="Customer navigation">
-        {[
-          ['Home','home'],['Investments','investments'],['Account','account'],['Support','support'],['Settings','settings']
-        ].map(([label,key])=><button type="button" key={key} className={key==='support'?'active':''} onClick={()=>{if(key==='support'){setActiveFeature('support');setChatOpen(true);}else{setAuthorizationRequestId('');setWithdrawalCodeInput('');setActiveFeature(key);}}}>
-          <span className="wa-nav-icon">{key==='home'?'◆':key==='investments'?'↗':key==='account'?'▣':key==='support'?'◉':'⚙'}</span><b>{label}</b>
-        </button>)}
-      </nav>
     </main>;
   }
 
