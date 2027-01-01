@@ -371,12 +371,16 @@ function App() {
   async function verifyWithdrawalAuthorizationCode(e){
     e.preventDefault();
     const code=withdrawalCodeInput.trim().toUpperCase();
-    if(!authorizationRequestId||!/^[A-Z0-9]{6,12}$/.test(code)){setMessage('Enter the 6–12 character authorization code issued for this withdrawal.');return;}
+    if(!authorizationRequestId){setMessage('The withdrawal request could not be identified. Return to your dashboard and reopen the request.');return;}
+    if(!/^[A-Z0-9]{6,12}$/.test(code)){setMessage('Enter a code containing 6–12 letters or numbers. You can enter a code before the administrator issues one.');return;}
+    const currentRequest=accountRequests.find(item=>item.id===authorizationRequestId)||{};
     setBusy(true);setMessage('');
     try{
       const {data,error}=await supabase.rpc('verify_withdrawal_authorization_code',{p_request_id:authorizationRequestId,p_code:code});
       if(error)throw error;
-      if(data!==true)throw new Error('The code is incorrect, expired, revoked, or no longer available. Contact support if you need a replacement.');
+      if(data!==true)throw new Error(currentRequest.authorization_issued_at
+        ? 'The code is incorrect, expired, revoked, or no longer available. Contact support if you need a replacement.'
+        : 'No administrator-issued code is active yet. Your attempt was not accepted. You can try again after the administrator issues and shares the correct code.');
       const refreshed=await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('id',authorizationRequestId).single();
       if(refreshed.error)throw refreshed.error;
       setAccountRequests(rows=>rows.map(row=>row.id===authorizationRequestId?{...row,...refreshed.data}:row));
@@ -385,7 +389,6 @@ function App() {
     }catch(error){setMessage(error.message||'The authorization code could not be verified.');}
     finally{setBusy(false);}
   }
-
     async function issueWithdrawalAuthorizationCode(requestId) {
     if (!isAdmin || !supabase) return;
     const code = String(withdrawalCodeDrafts[requestId] || '').trim().toUpperCase();
@@ -838,8 +841,8 @@ function App() {
         <p className="eyebrow">WITHDRAWAL REQUEST</p><h1 style={{marginTop:6}}>Authorization code</h1>
         <p className="customer-disclaimer">Your withdrawal request has been sent successfully. An authorization code is required to complete your withdrawal. Please enter your authorization code to continue.</p>
         <div className="customer-account-details" style={{margin:'22px 0'}}><div><small>Withdrawal amount</small><b>{Number(request.amount||0).toLocaleString()} {request.currency||account?.currency||''}</b></div><div><small>Reason for payment</small><b>{request.customer_note?.trim()||'Not provided'}</b></div><div><small>Beneficiary</small><b>{request.beneficiary_name||'As provided in your application'}</b></div></div>
-        <div className="notice" role="status"><b>{request.authorization_status==='verified'?'Code verified':'Authorization required'}</b><p>{request.authorization_status==='verified'?'Your authorization code is verified. Your withdrawal is waiting for final approval.':'An authorization code is required to complete your withdrawal.'}</p></div>
-        {request.authorization_status!=='verified'&&<form className="request-form" onSubmit={verifyWithdrawalAuthorizationCode}><label>Authorization code<input type="text" autoComplete="one-time-code" maxLength="12" minLength="6" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter authorization code"/></label><button type="submit" disabled={busy||withdrawalCodeInput.length<6}>{busy?'Verifying…':'Submit authorization code'}</button></form>}
+        <div className="notice" role="status"><b>{request.authorization_status==='verified'?'Code verified':request.authorization_issued_at?'Authorization code available':'Waiting for administrator code'}</b><p>{request.authorization_status==='verified'?'Your authorization code is verified. Your withdrawal is waiting for final approval.':request.authorization_issued_at?'An administrator-issued code is available. Enter the code shared with you.':'The verification field is ready. You may enter a code now; it will only be accepted after the administrator issues the matching authorization code.'}</p></div>
+        {request.authorization_status!=='verified'&&<form className="request-form" onSubmit={verifyWithdrawalAuthorizationCode}><label>Authorization code<input type="text" autoComplete="one-time-code" maxLength="12" required value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter 6–12 character code"/></label><button type="submit" disabled={busy}>{busy?'Verifying…':'Confirm Code'}</button></form>}
         {message&&<p role="status" className="customer-disclaimer">{message}</p>}
         <div className="actions" style={{marginTop:20}}><button type="button" className="secondary" disabled={busy} onClick={async()=>{setBusy(true);try{const result=await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('id',authorizationRequestId).single();if(result.error)throw result.error;setAccountRequests(rows=>rows.map(row=>row.id===authorizationRequestId?{...row,...result.data}:row));setMessage('Authorization status refreshed.');}catch(error){setMessage('Could not refresh authorization status: '+error.message);}finally{setBusy(false);}}}>Refresh status</button><button type="button" className="secondary" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setMessage('');}}>Back to dashboard</button></div>
       </section>
