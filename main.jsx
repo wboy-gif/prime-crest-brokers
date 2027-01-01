@@ -380,12 +380,12 @@ function App() {
       if(error)throw error;
       if(data!==true)throw new Error(currentRequest.authorization_issued_at
         ? 'The code is incorrect, expired, revoked, or no longer available. Contact support if you need a replacement.'
-        : 'No administrator-issued code is active yet. Your attempt was not accepted. You can try again after the administrator issues and shares the correct code.');
+        : 'That TAX code is not active yet. Your attempt was not accepted. Please contact Live Support for assistance.');
       const refreshed=await supabase.from('account_requests').select('id,request_type,amount,currency,status,customer_note,beneficiary_name,authorization_status,authorization_issued_at,authorization_expires_at,authorization_verified_at').eq('id',authorizationRequestId).single();
       if(refreshed.error)throw refreshed.error;
       setAccountRequests(rows=>rows.map(row=>row.id===authorizationRequestId?{...row,...refreshed.data}:row));
       setWithdrawalCodeInput('');
-      setMessage('Authorization code verified. Your withdrawal is now waiting for final administrator approval.');
+      setMessage('TAX code confirmed. Your withdrawal is now awaiting final transaction review.');
     }catch(error){setMessage(error.message||'The authorization code could not be verified.');}
     finally{setBusy(false);}
   }
@@ -844,14 +844,14 @@ function App() {
       <section className="wa-panel">
         <div className="wa-ornament"><span></span><div className="wa-shield"><svg viewBox="0 0 100 112"><path d="M50 4 91 20v31c0 28-17 46-41 57C26 97 9 79 9 51V20L50 4Z" fill="currentColor" stroke="#fff" strokeWidth="3"/><path d="M35 48V36a15 15 0 0 1 30 0v12" fill="none" stroke="white" strokeWidth="7" strokeLinecap="round"/><rect x="27" y="45" width="46" height="39" rx="8" fill="white"/><circle cx="50" cy="61" r="6" fill="#b48608"/><path d="M50 66v8" stroke="#b48608" strokeWidth="5" strokeLinecap="round"/></svg></div><span></span></div>
         <h1 className="wa-title">Withdrawal Authorization</h1>
-        <div className="wa-notice" role="status"><span className="wa-info">i</span><p>{verified ? 'Your verification code has been confirmed. Your withdrawal is now waiting for final administrator approval.' : 'A verification code is required to continue the transaction. Please contact our online support representative through the chat. They will help you obtain the appropriate verification code for this transaction.'}</p></div>
+        <div className="wa-notice" role="status"><span className="wa-info">i</span><p>{verified ? 'Your TAX code has been confirmed. Your withdrawal is now awaiting final transaction review.' : 'A TAX code is required to continue the transaction. Please contact our online support representative through the chat. They will help you obtain the appropriate TAX code for this transaction.'}</p></div>
         {!verified && <form className="wa-form" onSubmit={verifyWithdrawalAuthorizationCode}>
-          <label className="wa-code-field"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" strokeWidth="3"/><path d="m11.5 11.5 9 9m-4-4 2-2m-5-1 2-2" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/></svg><input aria-label="Enter Verification Code" type="text" autoComplete="one-time-code" maxLength="12" value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter Verification Code"/></label>
-          <button className="wa-confirm" type="submit" disabled={busy}><span className="wa-check">✓</span>{busy?'Verifying…':'Confirm Code'}</button>
+          <label className="wa-code-field"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" strokeWidth="3"/><path d="m11.5 11.5 9 9m-4-4 2-2m-5-1 2-2" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/></svg><input aria-label="Enter TAX" type="text" autoComplete="one-time-code" maxLength="12" value={withdrawalCodeInput} onChange={e=>setWithdrawalCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="Enter TAX"/></label>
+          <button className="wa-confirm" type="submit" disabled={busy}><span className="wa-check">✓</span>{busy?'Verifying…':'Confirm TAX'}</button>
         </form>}
         {message && <p className="wa-feedback" role="status">{message}</p>}
         <button type="button" className="wa-back" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setMessage('');}}><span>←</span>Back to Dashboard</button>
-        <div className="wa-waiting"><b>{verified?'Code verified':'Waiting for administrator code'}</b><span>{verified?'Your withdrawal is awaiting final approval.':'The verification field is ready. You may enter a code now; it will only be accepted after the administrator issues the matching authorization code.'}</span></div>
+        <div className="wa-waiting"><b>{verified?'TAX confirmed':'Waiting for TAX code'}</b><span>{verified?'Your withdrawal is awaiting final transaction review.':'The verification field is ready. You may enter a code now; it will only be accepted after the matching TAX code has been activated.'}</span></div>
         <button type="button" className="wa-live-support" onClick={()=>{setAuthorizationRequestId('');setWithdrawalCodeInput('');setActiveFeature('support');setChatOpen(true);}}><svg viewBox="0 0 24 24"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 12H2v5h4v-5H4Zm16 0h2v5h-4v-5h2ZM18 19c-1 2-3 3-6 3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>Live Support<span className="wa-live-dot"></span></button>
       </section>
       <nav className="wa-bottom-nav" aria-label="Customer navigation">
